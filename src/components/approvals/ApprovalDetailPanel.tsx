@@ -82,7 +82,8 @@ export default function ApprovalDetailPanel({ id, onClose }: ApprovalDetailPanel
   const showReject     = hasPermission(role, 'appointment.reject')  && nexts.includes('rejected')
   const showInfo       = hasPermission(role, 'appointment.requestInfo') && nexts.includes('additional-info')
   const showReschedule = hasPermission(role, 'appointment.proposeReschedule') && nexts.includes('rescheduled')
-  const showCancel     = (hasPermission(role, 'appointment.cancel') || hasPermission(role, 'appointment.requestCancel')) && nexts.includes('cancelled')
+  const requesterCanCancel = hasPermission(role, 'appointment.requestCancel') && ['submitted', 'additional-info'].includes(rec.status)
+  const showCancel     = (hasPermission(role, 'appointment.cancel') || requesterCanCancel) && nexts.includes('cancelled')
   const showNotReported = hasPermission(role, 'appointment.markNotReported') && nexts.includes('not-reported')
   const showRemark     = hasPermission(role, 'appointment.internalRemark')
   // Requester response to a pending reschedule proposal.

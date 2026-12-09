@@ -476,6 +476,9 @@ export async function cancelAppointment(id: string, actor: Actor, reason: string
     throw new ServiceError('illegal_transition', 'A reason is required to cancel.')
   }
   const rec = find(id)
+  if (actor.role === 'requester' && !['submitted', 'additional-info', 'rescheduled'].includes(rec.status)) {
+    throw new ServiceError('illegal_transition', 'Approved or confirmed appointments cannot be cancelled by the requester.')
+  }
   applyTransition(rec, 'cancelled', actor, 'cancelled', `Cancelled by ${actor.name}.`, reason)
   rec.assignedStage = 'Cancelled'
   return { ...rec }

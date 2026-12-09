@@ -152,7 +152,7 @@ export default function Login() {
     if (typeof e.getModifierState === 'function') setCapsOn(e.getModifierState('CapsLock'))
   }
 
-  const copyright = '\u00A9 2026 Parul University, MIS Department. All rights reserved.'
+  const copyright = '\u00A9 2026 Parul University, E-Governance. All rights reserved.'
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', overflowX: 'hidden' }}>
@@ -368,7 +368,7 @@ export default function Login() {
 
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: '14px', color: 'var(--color-text-secondary)',
             margin: 'var(--space-5) 0 0 0', lineHeight: 1.5 }}>
-            Need help signing in? Contact the MIS department.
+            Need help signing in? Contact E-Governance.
           </p>
         </div>
 

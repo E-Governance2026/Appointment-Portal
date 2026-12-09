@@ -90,6 +90,11 @@ describe('cancel', () => {
     expect(rec.status).toBe('cancelled')
   })
 
+  it('a requester cannot cancel an approved or confirmed appointment', async () => {
+    await expect(cancelAppointment(APPROVED, requester, 'Changed mind.')).rejects.toBeInstanceOf(ServiceError)
+    await expect(cancelAppointment(CONFIRMED, requester, 'Changed mind.')).rejects.toBeInstanceOf(ServiceError)
+  })
+
   it('requires a reason', async () => {
     await expect(cancelAppointment(CONFIRMED, authority, '  ')).rejects.toBeInstanceOf(ServiceError)
   })

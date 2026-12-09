@@ -68,8 +68,7 @@ notificationsRouter.get(
 
       if (actor.role === 'requester') {
         const safeId = sanitizePostgrestFilter(actor.id)
-        const safeEmail = sanitizePostgrestFilter(actor.email)
-        apptQuery = apptQuery.or(`requester_id.eq.${safeId},requester_email.eq.${safeEmail}`)
+        apptQuery = apptQuery.eq('requester_id', safeId)
       } else if (actor.role === 'coordinator_authority') {
         const safeId = sanitizePostgrestFilter(actor.id)
         apptQuery = apptQuery.or(`assigned_to_id.eq.${safeId},assigned_role.eq.${actor.role}`)

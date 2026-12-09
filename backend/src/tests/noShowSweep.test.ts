@@ -3,8 +3,9 @@ import { isPastSlot } from '../domain/noShowSweep.js'
 
 const NOW = new Date('2026-10-14T12:00:00')
 
-describe('no-show sweep — isPastSlot', () => {
-  it('is true for a slot earlier today', () => {
+describe('no-show sweep — isPastSlot (30-min grace window)', () => {
+  it('is true for a slot more than 30 min in the past today', () => {
+    // 09:00 + 30 min grace = 09:30, NOW = 12:00 → past grace window
     expect(isPastSlot('2026-10-14', '09:00', NOW)).toBe(true)
   })
 
@@ -13,6 +14,7 @@ describe('no-show sweep — isPastSlot', () => {
   })
 
   it('is true for any time on a past date', () => {
+    // 23:00 yesterday + 30 min = 23:30 → still well before NOW
     expect(isPastSlot('2026-10-13', '23:00', NOW)).toBe(true)
   })
 
@@ -31,9 +33,26 @@ describe('no-show sweep — isPastSlot', () => {
     expect(isPastSlot('2026-10-14', '9am', NOW)).toBe(false)
   })
 
-  it('treats the exact current minute as not yet past', () => {
-    // slot == now is not strictly before now.
+  it('treats the exact current minute as not yet past (still in grace)', () => {
+    // slot == now: deadline = now + 30 min → still in grace window
     expect(isPastSlot('2026-10-14', '12:00', NOW)).toBe(false)
+  })
+
+  it('is false within 30 min of the appointment (still in grace window)', () => {
+    // slot = 11:35, deadline = 12:05, NOW = 12:00 → inside grace
+    expect(isPastSlot('2026-10-14', '11:35', NOW)).toBe(false)
+  })
+
+  it('is true exactly at the grace deadline (30 min after slot)', () => {
+    // slot = 11:29, deadline = 11:59, NOW = 12:00 → grace has expired
+    expect(isPastSlot('2026-10-14', '11:29', NOW)).toBe(true)
+  })
+
+  it('respects a custom graceMinutes of 0 (no grace)', () => {
+    // Without grace: slot=11:59 < NOW=12:00 → past
+    expect(isPastSlot('2026-10-14', '11:59', NOW, 0)).toBe(true)
+    // slot == now: NOT past (not strictly before)
+    expect(isPastSlot('2026-10-14', '12:00', NOW, 0)).toBe(false)
   })
 })
 

@@ -314,7 +314,7 @@ export default function EmailPreviewModal({ email, onClose }: EmailPreviewModalP
 
           {/* Email Footer Note */}
           <p style={{ fontFamily: 'var(--font-sans)', fontSize: '11px', color: '#94A3B8', margin: 0, borderTop: '1px solid #E2E8F0', paddingTop: '0.75rem' }}>
-            This is an automated notification from the Parul University MIS Appointment Portal.
+            This is an automated notification from the Parul University E-Governance Appointment Portal.
             If you need to reschedule or cancel, please visit the portal using your Appointment ID.
           </p>
         </div>

@@ -60,7 +60,7 @@ export default function ProfileCard() {
 
       <p style={{ fontFamily: 'var(--font-sans)', fontSize: '12px', color: 'var(--color-text-secondary)',
         margin: '1rem 0 0 0', lineHeight: 1.5 }}>
-        Your name, role and department are managed by an administrator. Contact the MIS office to request a change.
+        Your name, role and department are managed by an administrator. Contact E-Governance to request a change.
       </p>
     </div>
   )

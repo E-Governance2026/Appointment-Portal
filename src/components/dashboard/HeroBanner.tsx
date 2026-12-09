@@ -5,10 +5,6 @@ import type { Role } from '../../config/permissions'
 import Button from '../ui/Button'
 import Skeleton from '../ui/Skeleton'
 
-function firstNameOf(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? ''
-}
-
 function greeting(): string {
   const h = new Date().getHours()
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
@@ -75,7 +71,7 @@ export default function HeroBanner() {
           {longDate()}
         </p>
         <h1 className="hero-title">
-          {greeting()}, {firstNameOf(user?.name ?? '')}
+          {greeting()}{user?.name?.trim() ? `, ${user.name.trim()}` : ''}
         </h1>
         {statsLoading ? (
           <Skeleton width="260px" height={18} style={{ backgroundColor: 'rgb(255 255 255 / 0.2)' }} />

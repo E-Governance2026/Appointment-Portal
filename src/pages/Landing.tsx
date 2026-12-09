@@ -330,7 +330,7 @@ export default function Landing() {
       <footer style={{ marginTop: 'auto', backgroundColor: 'var(--color-charcoal)', paddingTop: '40px', paddingBottom: '40px' }}>
         <Container style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
           <p style={{ fontFamily: FONT_SANS, fontSize: '14px', color: 'rgb(255 255 255 / 0.65)', margin: 0 }}>
-            {'\u00A9 2026 Parul University, MIS Department. All rights reserved.'}
+            {'\u00A9 2026 Parul University, E-Governance. All rights reserved.'}
           </p>
           <nav aria-label="Footer navigation">
             <ul style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', margin: 0, padding: 0, listStyle: 'none' }}>

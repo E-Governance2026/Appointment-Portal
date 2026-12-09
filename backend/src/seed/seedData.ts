@@ -4,6 +4,9 @@
 // looks identical to the mock once the read endpoints are wired.
 
 export const DEPARTMENTS = [
+  { id: 'dept-mo', name: 'Management Office', code: 'MO', active: true },
+  { id: 'dept-uo', name: 'University Office', code: 'UO', active: true },
+  { id: 'dept-po', name: 'President Office',  code: 'PO', active: false },
   { id: 'dept-1', name: 'Academic Affairs', code: 'AA',  active: true },
   { id: 'dept-2', name: 'Admissions',       code: 'A',   active: true },
   { id: 'dept-3', name: 'Finance',          code: 'F',   active: true },
@@ -16,6 +19,9 @@ export const DEPARTMENTS = [
 // The 7 booking types + the 2 extra type ids referenced by historical
 // appointment records ('document', 'training') so the appointments FK holds.
 export const APPOINTMENT_TYPES = [
+  { id: 'management-office', name: 'Management Office', description: 'Appointments with the President and Vice Presidents.', default_duration_minutes: 30, active: true },
+  { id: 'university-office', name: 'University Office', description: 'Appointments with the Registrar, Pro VC, and Provost.', default_duration_minutes: 30, active: true },
+  { id: 'president-office', name: 'President Office', description: 'Direct appointments with the Office of the President.', default_duration_minutes: 30, active: false },
   { id: 'academic',    name: 'Academic',    description: 'Course registration, academic grievances, study-related queries.', default_duration_minutes: 30, active: true },
   { id: 'finance',     name: 'Finance',     description: 'Fee queries, scholarship applications, payment disputes.',          default_duration_minutes: 30, active: true },
   { id: 'hr',          name: 'HR',          description: 'Leave queries, employee grievances, policy clarifications.',        default_duration_minutes: 30, active: true },
@@ -32,6 +38,13 @@ export const APPOINTMENT_TYPES = [
 // approvals/reports/calendar have reference data, but the booking step offers
 // only Department + these two.
 export const AUTHORITIES = [
+  { id: 'auth-pres',  name: 'Dr. Devanshu Patel',      initials: 'DP', designation: 'President',                  department: 'Management Office', active: true, typeIds: ['management-office'] },
+  { id: 'auth-vp-pp', name: 'Dr. Parul Patel',         initials: 'PP', designation: 'Vice President',             department: 'Management Office', active: true, typeIds: ['management-office'] },
+  { id: 'auth-vp-kp', name: 'Dr. Komal Patel',         initials: 'KP', designation: 'Vice President',             department: 'Management Office', active: true, typeIds: ['management-office'] },
+  { id: 'auth-vp-gp', name: 'Dr. Geetika Madan Patel', initials: 'GP', designation: 'Vice President',             department: 'Management Office', active: true, typeIds: ['management-office'] },
+  { id: 'auth-uo-mp', name: 'Dr. Manish Pandya',       initials: 'MP', designation: 'Registrar',                  department: 'University Office', active: true, typeIds: ['university-office'] },
+  { id: 'auth-uo-ks', name: 'Dr. Kunjal Sinha',        initials: 'KS', designation: 'Pro VC',                     department: 'University Office', active: true, typeIds: ['university-office'] },
+  { id: 'auth-uo-km', name: 'Dr. K N Madhusoodanan',   initials: 'KM', designation: 'Provost',                    department: 'University Office', active: true, typeIds: ['university-office'] },
   { id: 'auth-ss', name: 'Shivendra sir',     initials: 'SS', designation: 'Academic Coordinator',       department: 'Academic Affairs', active: true,  typeIds: ['academic', 'research'] },
   { id: 'auth-rk', name: 'Dr. Rajesh Kumar',  initials: 'RK', designation: 'Head of Admissions',         department: 'Admissions',       active: true,  typeIds: ['admission', 'general'] },
   { id: 'auth-pd', name: 'Ms. Priya Desai',   initials: 'PD', designation: 'Finance Officer',            department: 'Finance',          active: true,  typeIds: ['finance', 'general'] },
@@ -41,9 +54,16 @@ export const AUTHORITIES = [
   { id: 'auth-mv', name: 'Dr. Meera Verma',   initials: 'MV', designation: 'Research Director',          department: 'Research',         active: true,  typeIds: ['research'] },
 ] as const
 
-// The three choices shown on booking step 1 (matches the UI). 'department' maps
+// The choices shown on booking step 1 (matches the UI). 'department' maps
 // to the registrar as the general departmental contact.
 export const BOOK_WITH_OPTIONS = [
+  { key: 'auth-pres',  label: 'Dr. Devanshu Patel',      sublabel: 'President',         authorityId: 'auth-pres'  },
+  { key: 'auth-vp-pp', label: 'Dr. Parul Patel',         sublabel: 'Vice President',    authorityId: 'auth-vp-pp' },
+  { key: 'auth-vp-kp', label: 'Dr. Komal Patel',         sublabel: 'Vice President',    authorityId: 'auth-vp-kp' },
+  { key: 'auth-vp-gp', label: 'Dr. Geetika Madan Patel', sublabel: 'Vice President',    authorityId: 'auth-vp-gp' },
+  { key: 'auth-uo-mp', label: 'Dr. Manish Pandya',       sublabel: 'Registrar',         authorityId: 'auth-uo-mp' },
+  { key: 'auth-uo-ks', label: 'Dr. Kunjal Sinha',        sublabel: 'Pro VC',            authorityId: 'auth-uo-ks' },
+  { key: 'auth-uo-km', label: 'Dr. K N Madhusoodanan',   sublabel: 'Provost',           authorityId: 'auth-uo-km' },
   { key: 'department', label: 'Department',    sublabel: 'A general request to the department', authorityId: 'auth-vm' },
   { key: 'auth-ss',    label: 'Shivendra sir', sublabel: 'Academic Affairs',                   authorityId: 'auth-ss' },
   { key: 'auth-ap',    label: 'Jaimeel sir',     sublabel: 'Human Resources',                    authorityId: 'auth-ap' },
@@ -58,6 +78,13 @@ const WORKING_HOURS_DEFAULT = [0, 1, 2, 3, 4, 5, 6].map(weekday => ({
 }))
 
 export const AVAILABILITY = [
+  { authority_id: 'auth-pres',  slot_minutes: 30, holidays: [] },
+  { authority_id: 'auth-vp-pp', slot_minutes: 30, holidays: [] },
+  { authority_id: 'auth-vp-kp', slot_minutes: 30, holidays: [] },
+  { authority_id: 'auth-vp-gp', slot_minutes: 30, holidays: [] },
+  { authority_id: 'auth-uo-mp', slot_minutes: 30, holidays: [] },
+  { authority_id: 'auth-uo-ks', slot_minutes: 30, holidays: [] },
+  { authority_id: 'auth-uo-km', slot_minutes: 30, holidays: [] },
   { authority_id: 'auth-ss', slot_minutes: 30, holidays: [{ date: '2026-10-21', label: 'Institute foundation day' }] },
   { authority_id: 'auth-nj', slot_minutes: 30, holidays: [] },
   { authority_id: 'auth-vm', slot_minutes: 45, holidays: [] },

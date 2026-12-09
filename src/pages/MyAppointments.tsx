@@ -53,7 +53,7 @@ function AppointmentCard({
   onCancel: () => void
   onProvideInfo: () => void
 }) {
-  const canCancel = ['submitted', 'approved', 'confirmed', 'additional-info'].includes(appt.status)
+  const canCancel = ['submitted', 'additional-info'].includes(appt.status)
   const needsInfo = appt.status === 'additional-info'
 
   const formatDate = (iso: string) =>

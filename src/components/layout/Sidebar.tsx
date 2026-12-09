@@ -19,6 +19,7 @@ import { useAuthStore } from '../../store/authStore'
 import { canAccessRoute, ROLE_LABELS } from '../../config/permissions'
 import Logo from '../ui/Logo'
 import Avatar from '../ui/Avatar'
+import { queryClient } from '../../lib/queryClient'
 
 // ─── Nav item ─────────────────────────────────────────────────────────────────
 interface NavItem {
@@ -63,8 +64,9 @@ export default function Sidebar({ collapsed = false, onNavigate }: SidebarProps)
   const role = user?.role
   const visibleItems = NAV_ITEMS.filter(item => role && canAccessRoute(role, item.path))
 
-  function handleSignOut() {
-    logout()
+  async function handleSignOut() {
+    queryClient.clear()
+    await logout()
     navigate('/login', { replace: true })
   }
 

@@ -30,6 +30,15 @@ describe('workflow2 — transitions', () => {
     expect(canTransition('completed', 'cancelled')).toBe(false)
     expect(canTransition('rejected', 'cancelled')).toBe(false)
   })
+
+  it('requester cannot cancel approved or confirmed appointments, while authority can', () => {
+    expect(canTransition('submitted', 'cancelled', 'requester')).toBe(true)
+    expect(canTransition('additional-info', 'cancelled', 'requester')).toBe(true)
+    expect(canTransition('approved', 'cancelled', 'requester')).toBe(false)
+    expect(canTransition('confirmed', 'cancelled', 'requester')).toBe(false)
+    expect(canTransition('approved', 'cancelled', 'coordinator_authority')).toBe(true)
+    expect(canTransition('confirmed', 'cancelled', 'coordinator_authority')).toBe(true)
+  })
 })
 
 describe('workflow2 — permissions', () => {

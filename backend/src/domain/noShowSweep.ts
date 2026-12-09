@@ -8,16 +8,20 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { appendEvent } from '../routes/auditLog.js'
 
 /**
- * True when an appointment's slot is strictly in the past relative to `now`.
+ * True when an appointment's slot + grace period is strictly in the past relative to `now`.
  * date is ISO yyyy-mm-dd; time is HH:MM (local). A missing date or time means
  * there is no concrete slot, so it is never "past".
+ * graceMinutes (default 30): requester gets this many minutes after the scheduled
+ * time before the appointment is auto-marked not-reported.
  */
-export function isPastSlot(date: string | null, time: string | null, now: Date): boolean {
+export function isPastSlot(date: string | null, time: string | null, now: Date, graceMinutes = 30): boolean {
   if (!date || !time) return false
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return false
   const slot = new Date(`${date}T${time}:00`)
   if (Number.isNaN(slot.getTime())) return false
-  return slot.getTime() < now.getTime()
+  // Deadline = scheduled time + grace period
+  const deadline = new Date(slot.getTime() + graceMinutes * 60 * 1000)
+  return deadline.getTime() < now.getTime()
 }
 
 export interface SweepResult {
@@ -61,7 +65,7 @@ export async function sweepNoShows(supabase: SupabaseClient, now: Date = new Dat
     await appendEvent(supabase, {
       appointmentId: c.id, action: 'not-reported',
       actorId: 'system', actorName: 'System', actorRole: 'system',
-      summary: 'Marked not reported automatically (the appointment time passed with no check-in).',
+      summary: 'Marked not reported automatically (appointment time passed 30-minute grace window with no check-in).',
       fromStatus: 'confirmed', toStatus: 'not-reported',
     })
     swept.push(c.id)

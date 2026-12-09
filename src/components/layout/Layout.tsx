@@ -85,28 +85,26 @@ export default function Layout() {
   }
 
   const sidebarWidth = collapsed ? COLLAPSED : EXPANDED
+  // Gap around the floating sidebar (top, left, bottom, and between it and content).
+  const GAP = '16px'
 
   return (
     <SessionManager>
-      <div style={{ minHeight: '100vh', display: 'flex', backgroundColor: 'var(--color-cream)', width: '100%', maxWidth: '100vw', overflowX: 'hidden' }}>
-
-      {/* ── Desktop sidebar: full height sticky panel ── */}
+      {/* ── Desktop floating sidebar ── */}
       {!isMobile && (
         <aside
           style={{
-            flexShrink: 0,
-            position: 'sticky',
-            top: 0,
-            height: '100vh',
+            position: 'fixed',
+            top: GAP,
+            left: GAP,
+            height: `calc(100vh - ${GAP} * 2)`,
             width: sidebarWidth,
             transition: 'width var(--motion-slow) var(--ease-out)',
-            display: 'flex',
-            flexDirection: 'column',
-            margin: 0,
-            padding: 0,
-            borderRadius: 0,
-            boxShadow: 'none',
-            zIndex: 30,
+            zIndex: 40,
+            // Floating card: rounded corners + soft elevation, detached from edges.
+            borderRadius: 'var(--radius-xl)',
+            overflow: 'hidden',
+            boxShadow: '0 8px 32px 0 rgba(0,0,0,0.16)',
           }}
         >
           <Sidebar collapsed={collapsed} />
@@ -137,8 +135,21 @@ export default function Layout() {
         </>
       )}
 
-      {/* ── Content column ── */}
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: '100vh', width: '100%', maxWidth: '100%', overflowX: 'hidden' }}>
+      {/* ── Main area: offset by the floating sidebar (gap + width + gap) ── */}
+      {/* paddingLeft (not marginLeft) keeps total width = 100vw, no overflow */}
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          backgroundColor: 'var(--color-cream)',
+          width: '100vw',
+          boxSizing: 'border-box',
+          paddingLeft: isMobile ? 0 : `calc(${sidebarWidth} + ${GAP} * 2)`,
+          transition: 'padding-left var(--motion-slow) var(--ease-out)',
+          overflowX: 'hidden',
+        }}
+      >
         <Navbar onMenuClick={toggle} />
         <main style={{ flex: 1, minWidth: 0, width: '100%', overflowX: 'hidden' }}>
           <PageContainer>
@@ -146,7 +157,6 @@ export default function Layout() {
           </PageContainer>
         </main>
       </div>
-    </div>
     </SessionManager>
   )
 }

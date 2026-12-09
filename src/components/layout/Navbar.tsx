@@ -122,15 +122,34 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
 
   return (
     <>
+      {/* Floating navbar wrapper — sticky strip with padding so the bar floats */}
+      <div
+        className="navbar-sticky-wrap"
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 35,
+          padding: '10px 12px 0 12px',
+          boxSizing: 'border-box',
+          width: '100%',
+          // Transparent background behind the floating bar
+          backgroundColor: 'transparent',
+          pointerEvents: 'none',   // let clicks pass through the gap areas
+        }}
+      >
       <header
         className="navbar-header"
         style={{
-          position: 'sticky', top: 0, zIndex: 30,
-          height: '72px', flexShrink: 0,
+          height: '60px',
           display: 'flex', alignItems: 'center', gap: 'var(--space-2)',
-          backgroundColor: 'var(--color-ivory)',
-          borderBottom: '1px solid var(--color-sage)',
-          width: '100%', maxWidth: '100vw', boxSizing: 'border-box',
+          backgroundColor: 'rgba(255,253,248,0.82)',   // ivory with alpha
+          backdropFilter: 'blur(14px) saturate(1.6)',
+          WebkitBackdropFilter: 'blur(14px) saturate(1.6)',
+          border: '1px solid rgba(255,255,255,0.55)',
+          borderRadius: '16px',
+          boxShadow: '0 4px 24px 0 rgba(0,0,0,0.10), 0 1px 4px 0 rgba(0,0,0,0.06)',
+          width: '100%', boxSizing: 'border-box',
+          pointerEvents: 'auto',   // re-enable clicks on the bar itself
         }}
       >
         {/* Menu toggle (collapse on desktop, drawer on mobile) */}
@@ -352,32 +371,44 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
           </div>
         </div>
       </header>
+      </div>
 
       {/* Expandable Mobile Search Row (< 640px) */}
       {mobileSearchOpen && (
         <div
           className="navbar-mobile-search-row"
           style={{
-            position: 'sticky', top: '72px', zIndex: 29,
-            padding: '8px 16px 12px 16px',
-            backgroundColor: 'var(--color-ivory)',
-            borderBottom: '1px solid var(--color-sage)',
+            position: 'sticky', top: '80px', zIndex: 34,
+            padding: '0 12px 8px 12px',
             width: '100%', boxSizing: 'border-box',
+            pointerEvents: 'auto',
           }}
         >
-          <div style={{ position: 'relative', width: '100%' }}>
-            <Search size={16} aria-hidden="true" style={{ position: 'absolute', left: '12px', top: '50%',
-              transform: 'translateY(-50%)', color: 'var(--color-text-secondary)', pointerEvents: 'none' }} />
-            <input
-              ref={mobileSearchInputRef}
-              type="text"
-              value={searchValue}
-              onChange={e => setSearchValue(e.target.value)}
-              placeholder="Search appointments, IDs..."
-              className="input"
-              style={{ paddingLeft: '2.25rem', fontSize: 'var(--text-sm)', width: '100%' }}
-              aria-label="Search mobile"
-            />
+          <div
+            style={{
+              backgroundColor: 'rgba(255,253,248,0.9)',
+              backdropFilter: 'blur(14px)',
+              WebkitBackdropFilter: 'blur(14px)',
+              border: '1px solid rgba(255,255,255,0.55)',
+              borderRadius: '12px',
+              boxShadow: '0 4px 16px 0 rgba(0,0,0,0.08)',
+              padding: '8px 12px',
+            }}
+          >
+            <div style={{ position: 'relative', width: '100%' }}>
+              <Search size={16} aria-hidden="true" style={{ position: 'absolute', left: '12px', top: '50%',
+                transform: 'translateY(-50%)', color: 'var(--color-text-secondary)', pointerEvents: 'none' }} />
+              <input
+                ref={mobileSearchInputRef}
+                type="text"
+                value={searchValue}
+                onChange={e => setSearchValue(e.target.value)}
+                placeholder="Search appointments, IDs..."
+                className="input"
+                style={{ paddingLeft: '2.25rem', fontSize: 'var(--text-sm)', width: '100%', background: 'transparent', border: 'none', boxShadow: 'none' }}
+                aria-label="Search mobile"
+              />
+            </div>
           </div>
         </div>
       )}
@@ -385,6 +416,10 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
       <style>{`
         .navbar-header {
           padding: 0 var(--space-4);
+        }
+        .navbar-sticky-wrap {
+          /* Fade the background beneath the floating bar as you scroll */
+          background: linear-gradient(to bottom, var(--color-cream) 60%, transparent 100%);
         }
         .navbar-search-toggle-btn {
           display: none;

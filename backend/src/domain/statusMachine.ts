@@ -56,7 +56,7 @@ export function canTransition(from: AppointmentStatus, to: AppointmentStatus, ro
       (from === 'draft' && to === 'submitted') ||
       (from === 'additional-info' && to === 'submitted') ||
       (from === 'rescheduled' && (to === 'confirmed' || to === 'cancelled')) ||
-      (['submitted', 'approved', 'confirmed'].includes(from) && to === 'cancelled')
+      (['submitted', 'additional-info'].includes(from) && to === 'cancelled')
     )
     return allowedForRequester
   }

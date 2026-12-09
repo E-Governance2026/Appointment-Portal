@@ -98,29 +98,65 @@ export default function CalendarWidget({ selectedDate, onSelectDate }: CalendarW
     return map
   }, [appointments, year, month])
 
-  const daysInMonth = new Date(year, month + 1, 0).getDate()
-  const daysInPrev = new Date(year, month, 0).getDate()
-  const firstOffset = (new Date(year, month, 1).getDay() + 6) % 7  // Monday-based
+  // ── Nav helpers per view ─────────────────────────────────────────────────────
+  function navigatePrev() {
+    if (viewMode === 'Month') setViewDate(new Date(year, month - 1, 1))
+    else if (viewMode === 'Week') {
+      const d = new Date(selectedDate + 'T00:00:00'); d.setDate(d.getDate() - 7)
+      onSelectDate(localISODate(d)); setViewDate(new Date(d.getFullYear(), d.getMonth(), 1))
+    } else {
+      const d = new Date(selectedDate + 'T00:00:00'); d.setDate(d.getDate() - 1)
+      onSelectDate(localISODate(d)); setViewDate(new Date(d.getFullYear(), d.getMonth(), 1))
+    }
+  }
+  function navigateNext() {
+    if (viewMode === 'Month') setViewDate(new Date(year, month + 1, 1))
+    else if (viewMode === 'Week') {
+      const d = new Date(selectedDate + 'T00:00:00'); d.setDate(d.getDate() + 7)
+      onSelectDate(localISODate(d)); setViewDate(new Date(d.getFullYear(), d.getMonth(), 1))
+    } else {
+      const d = new Date(selectedDate + 'T00:00:00'); d.setDate(d.getDate() + 1)
+      onSelectDate(localISODate(d)); setViewDate(new Date(d.getFullYear(), d.getMonth(), 1))
+    }
+  }
 
-  const cells: { iso: string | null; day: number; cur: boolean }[] = []
-  for (let i = firstOffset - 1; i >= 0; i--) cells.push({ iso: null, day: daysInPrev - i, cur: false })
-  for (let d = 1; d <= daysInMonth; d++) cells.push({ iso: `${year}-${pad2(month + 1)}-${pad2(d)}`, day: d, cur: true })
-  while (cells.length < 42) cells.push({ iso: null, day: cells.length - (firstOffset + daysInMonth) + 1, cur: false })
+  // ── Navigator label ───────────────────────────────────────────────────────────
+  function navLabel() {
+    if (viewMode === 'Month') return `${MONTHS[month]} ${year}`
+    if (viewMode === 'Week') {
+      const selD = new Date(selectedDate + 'T00:00:00')
+      const dow = (selD.getDay() + 6) % 7   // Mon=0
+      const mon = new Date(selD); mon.setDate(selD.getDate() - dow)
+      const sun = new Date(mon); sun.setDate(mon.getDate() + 6)
+      const fmt = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`
+      if (mon.getMonth() === sun.getMonth()) return `${fmt(mon)} – ${sun.getDate()}, ${sun.getFullYear()}`
+      return `${fmt(mon)} – ${fmt(sun)} ${sun.getFullYear()}`
+    }
+    // Day
+    const selD = new Date(selectedDate + 'T00:00:00')
+    return selD.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  }
 
-  function moveSelection(deltaDays: number) {
-    const d = new Date(selectedDate + 'T00:00:00')
-    d.setDate(d.getDate() + deltaDays)
-    const iso = localISODate(d)
-    // Keep the visible month in sync.
-    if (d.getFullYear() !== year || d.getMonth() !== month) setViewDate(new Date(d.getFullYear(), d.getMonth(), 1))
-    onSelectDate(iso)
+  // ── Week view: 7 days starting from Monday of selectedDate's week ─────────────
+  function weekDays(): string[] {
+    const selD = new Date(selectedDate + 'T00:00:00')
+    const dow = (selD.getDay() + 6) % 7
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(selD); d.setDate(selD.getDate() - dow + i)
+      return localISODate(d)
+    })
   }
 
   const focusRing = (e: React.FocusEvent<HTMLElement>) => (e.currentTarget.style.outline = '')
   const navBtn: React.CSSProperties = {
-    width: '44px', height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+    width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center',
     borderRadius: 'var(--radius-md)', border: 'none', backgroundColor: 'transparent',
     color: 'var(--color-text-secondary)', cursor: 'pointer',
+  }
+
+  // ── Appointment list for a single ISO date ────────────────────────────────────
+  function aptsForDay(iso: string) {
+    return appointments.filter(a => a.date === iso)
   }
 
   return (
@@ -148,160 +184,277 @@ export default function CalendarWidget({ selectedDate, onSelectDate }: CalendarW
         </div>
       </div>
 
-      {/* Month navigator */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
-        <button onClick={() => setViewDate(new Date(year, month - 1, 1))} aria-label="Previous month" style={navBtn}
+      {/* Navigator (label + prev/next) */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-3)' }}>
+        <button onClick={navigatePrev} aria-label="Previous" style={navBtn}
           onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--color-sage)')}
           onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}>
           <ChevronLeft size={16} aria-hidden="true" />
         </button>
-        <p style={{ fontFamily: 'var(--font-sans)', fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--color-charcoal)', margin: 0 }}>
-          {MONTHS[month]} {year}
+        <p style={{ fontFamily: 'var(--font-sans)', fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--color-charcoal)', margin: 0, textAlign: 'center' }}>
+          {navLabel()}
         </p>
-        <button onClick={() => setViewDate(new Date(year, month + 1, 1))} aria-label="Next month" style={navBtn}
+        <button onClick={navigateNext} aria-label="Next" style={navBtn}
           onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--color-sage)')}
           onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}>
           <ChevronRight size={16} aria-hidden="true" />
         </button>
       </div>
 
-      {/* 7-column grid */}
-      <div role="grid" aria-label={`${MONTHS[month]} ${year}`}
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)' }}
-        onKeyDown={e => {
-          if (e.key === 'ArrowRight') { e.preventDefault(); moveSelection(1) }
-          else if (e.key === 'ArrowLeft') { e.preventDefault(); moveSelection(-1) }
-          else if (e.key === 'ArrowDown') { e.preventDefault(); moveSelection(7) }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); moveSelection(-7) }
-        }}>
-        {WEEKDAYS.map(d => (
-          <div key={d} role="columnheader" style={{ height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-text-secondary)' }}>
-            {d}
+      {/* ══════════════ MONTH VIEW ══════════════ */}
+      {viewMode === 'Month' && (() => {
+        const daysInMonth = new Date(year, month + 1, 0).getDate()
+        const daysInPrev  = new Date(year, month, 0).getDate()
+        const firstOffset = (new Date(year, month, 1).getDay() + 6) % 7
+        const cells: { iso: string | null; day: number; cur: boolean }[] = []
+        for (let i = firstOffset - 1; i >= 0; i--) cells.push({ iso: null, day: daysInPrev - i, cur: false })
+        for (let d = 1; d <= daysInMonth; d++) cells.push({ iso: `${year}-${pad2(month + 1)}-${pad2(d)}`, day: d, cur: true })
+        while (cells.length < 42) cells.push({ iso: null, day: cells.length - (firstOffset + daysInMonth) + 1, cur: false })
+
+        return (
+          <div role="grid" aria-label={`${MONTHS[month]} ${year}`}
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)' }}
+            onKeyDown={e => {
+              if (e.key === 'ArrowRight') { e.preventDefault(); const d = new Date(selectedDate+'T00:00:00'); d.setDate(d.getDate()+1); onSelectDate(localISODate(d)) }
+              else if (e.key === 'ArrowLeft') { e.preventDefault(); const d = new Date(selectedDate+'T00:00:00'); d.setDate(d.getDate()-1); onSelectDate(localISODate(d)) }
+              else if (e.key === 'ArrowDown') { e.preventDefault(); const d = new Date(selectedDate+'T00:00:00'); d.setDate(d.getDate()+7); onSelectDate(localISODate(d)) }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); const d = new Date(selectedDate+'T00:00:00'); d.setDate(d.getDate()-7); onSelectDate(localISODate(d)) }
+            }}>
+            {WEEKDAYS.map(d => (
+              <div key={d} role="columnheader" style={{ height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-text-secondary)' }}>
+                {d}
+              </div>
+            ))}
+            {cells.map((cell, i) => {
+              const isToday    = cell.cur && cell.iso === todayISO
+              const isSelected = cell.cur && cell.iso === selectedDate
+              const entry      = cell.iso ? marksByDay.get(cell.iso) : undefined
+              const primaryMark = entry ? getPrimaryMark(entry.types) : null
+              const markStyle   = primaryMark ? MARK_CONFIG[primaryMark] : null
+
+              let circleBg = 'transparent'
+              let circleColor = cell.cur ? 'var(--color-charcoal)' : 'var(--color-sage-strong)'
+              let circleWeight: number | string = 400
+              let circleShadow = 'none'
+              if (markStyle) {
+                circleBg = markStyle.bg; circleColor = markStyle.text; circleWeight = 600
+                if (isSelected) circleShadow = '0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-forest)'
+                else if (isToday) circleShadow = '0 0 0 2px var(--color-surface), 0 0 0 3px var(--color-forest)'
+              } else if (isToday) {
+                circleBg = 'var(--color-forest)'; circleColor = '#ffffff'; circleWeight = 700
+                if (isSelected) circleShadow = '0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-forest)'
+              } else if (isSelected) {
+                circleBg = 'var(--color-sage)'; circleColor = 'var(--color-charcoal)'; circleWeight = 700
+                circleShadow = '0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-forest)'
+              }
+
+              return (
+                <button key={i} role="gridcell"
+                  onClick={() => { if (cell.cur && cell.iso) onSelectDate(cell.iso) }}
+                  disabled={!cell.cur} tabIndex={isSelected ? 0 : -1}
+                  aria-selected={isSelected} aria-current={isToday ? 'date' : undefined}
+                  style={{ height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    border: 'none', padding: 0, cursor: cell.cur ? 'pointer' : 'default',
+                    backgroundColor: 'transparent', borderRadius: 'var(--radius-md)' }}
+                  onFocus={focusRing}
+                  onMouseEnter={e => { if (cell.cur && !isToday && !isSelected && !markStyle) e.currentTarget.style.backgroundColor = 'var(--color-sage)' }}
+                  onMouseLeave={e => { if (!isToday && !isSelected && !markStyle) e.currentTarget.style.backgroundColor = 'transparent' }}>
+                  <span className="tnum" style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center',
+                    justifyContent: 'center', borderRadius: '50%', backgroundColor: circleBg, color: circleColor,
+                    fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', fontWeight: circleWeight,
+                    boxShadow: circleShadow, lineHeight: 1,
+                    transition: 'background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out)' }}>
+                    {cell.day}
+                  </span>
+                </button>
+              )
+            })}
           </div>
-        ))}
+        )
+      })()}
 
-        {cells.map((cell, i) => {
-          const isToday = cell.cur && cell.iso === todayISO
-          const isSelected = cell.cur && cell.iso === selectedDate
-          const entry = cell.iso ? marksByDay.get(cell.iso) : undefined
-          const primaryMark = entry ? getPrimaryMark(entry.types) : null
-          const markStyle = primaryMark ? MARK_CONFIG[primaryMark] : null
+      {/* ══════════════ WEEK VIEW ══════════════ */}
+      {viewMode === 'Week' && (() => {
+        const days = weekDays()
+        return (
+          <div>
+            {/* Day headers */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px', marginBottom: '8px' }}>
+              {days.map(iso => {
+                const d = new Date(iso + 'T00:00:00')
+                const isToday    = iso === todayISO
+                const isSelected = iso === selectedDate
+                return (
+                  <button key={iso} onClick={() => onSelectDate(iso)}
+                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px',
+                      padding: '8px 4px', borderRadius: 'var(--radius-md)', border: 'none', cursor: 'pointer',
+                      backgroundColor: isSelected ? 'var(--color-forest)' : isToday ? 'var(--color-sage)' : 'transparent',
+                      transition: 'background-color var(--motion-fast) var(--ease-out)' }}
+                    onMouseEnter={e => { if (!isSelected && !isToday) e.currentTarget.style.backgroundColor = 'var(--color-sage)' }}
+                    onMouseLeave={e => { if (!isSelected && !isToday) e.currentTarget.style.backgroundColor = 'transparent' }}>
+                    <span style={{ fontFamily: 'var(--font-sans)', fontSize: '10px', fontWeight: 600,
+                      color: isSelected ? 'rgba(255,255,255,0.8)' : 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      {WEEKDAYS[(d.getDay() + 6) % 7]}
+                    </span>
+                    <span className="tnum" style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-sm)', fontWeight: 700,
+                      color: isSelected ? '#ffffff' : isToday ? 'var(--color-forest)' : 'var(--color-charcoal)' }}>
+                      {d.getDate()}
+                    </span>
+                    {/* dot if has appointments */}
+                    {(() => {
+                      const e = marksByDay.get(iso)
+                      const m = e ? getPrimaryMark(e.types) : null
+                      return m ? <span style={{ width: '5px', height: '5px', borderRadius: '50%',
+                        backgroundColor: isSelected ? 'rgba(255,255,255,0.8)' : MARK_CONFIG[m].bg }} /> : <span style={{ width: '5px', height: '5px' }} />
+                    })()}
+                  </button>
+                )
+              })}
+            </div>
 
-          let circleBg = 'transparent'
-          let circleColor = cell.cur ? 'var(--color-charcoal)' : 'var(--color-text-secondary)'
-          let circleWeight: number | string = 400
-          let circleShadow = 'none'
+            {/* Appointment list for selected day */}
+            <div style={{ borderTop: '1px solid var(--color-sage)', paddingTop: '12px', minHeight: '120px' }}>
+              <p style={{ fontFamily: 'var(--font-sans)', fontSize: '12px', fontWeight: 600,
+                color: 'var(--color-text-secondary)', margin: '0 0 8px 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                {new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}
+              </p>
+              {aptsForDay(selectedDate).length === 0 ? (
+                <p style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)',
+                  margin: 0, padding: '16px 0', textAlign: 'center' }}>No appointments this day</p>
+              ) : aptsForDay(selectedDate).map(a => {
+                const mark = markFor(a.status)
+                const cfg = mark ? MARK_CONFIG[mark] : null
+                return (
+                  <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px',
+                    borderRadius: 'var(--radius-md)', marginBottom: '4px', backgroundColor: 'var(--color-bg)',
+                    border: '1px solid var(--color-sage)' }}>
+                    {cfg && <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: cfg.bg, flexShrink: 0 }} />}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ fontFamily: 'var(--font-sans)', fontSize: '12px', fontWeight: 600, color: 'var(--color-charcoal)',
+                        margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {a.purpose || a.appointmentType}
+                      </p>
+                      {a.time && <p className="tnum" style={{ fontFamily: 'var(--font-sans)', fontSize: '11px',
+                        color: 'var(--color-text-secondary)', margin: '1px 0 0 0' }}>{a.time}</p>}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )
+      })()}
 
-          if (!cell.cur) {
-            circleColor = 'var(--color-sage-strong)'
-          } else if (markStyle) {
-            circleBg = markStyle.bg
-            circleColor = markStyle.text
-            circleWeight = 600
+      {/* ══════════════ DAY VIEW ══════════════ */}
+      {viewMode === 'Day' && (() => {
+        const dayApts = aptsForDay(selectedDate)
+        const isToday = selectedDate === todayISO
+        const selD = new Date(selectedDate + 'T00:00:00')
 
-            if (isSelected) {
-              circleShadow = '0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-forest)'
-            } else if (isToday) {
-              circleShadow = '0 0 0 2px var(--color-surface), 0 0 0 3px var(--color-forest)'
-            }
-          } else if (isToday) {
-            circleBg = 'var(--color-forest)'
-            circleColor = '#ffffff'
-            circleWeight = 700
+        // Build hourly slots 08:00 – 18:00
+        const hours = Array.from({ length: 11 }, (_, i) => i + 8)
 
-            if (isSelected) {
-              circleShadow = '0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-forest)'
-            }
-          } else if (isSelected) {
-            circleBg = 'var(--color-sage)'
-            circleColor = 'var(--color-charcoal)'
-            circleWeight = 700
-            circleShadow = '0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-forest)'
-          }
+        // Map appointments to hour slots
+        function aptHour(time?: string): number {
+          if (!time) return -1
+          const m = /^(\d{1,2}):(\d{2})/.exec(time)
+          return m ? parseInt(m[1], 10) : -1
+        }
 
-          const dateObj = cell.iso ? new Date(cell.iso + 'T00:00:00') : null
-          const statusLabels = entry
-            ? Array.from(entry.types).map(t => MARK_CONFIG[t].label).join(', ')
-            : ''
-          const ariaLabel = dateObj
-            ? `${dateObj.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${isToday ? ', today' : ''}${statusLabels ? `, ${statusLabels}` : ''}${entry?.count ? `, ${entry.count} appointment${entry.count > 1 ? 's' : ''}` : ''}`
-            : undefined
-
-          return (
-            <button
-              key={i}
-              role="gridcell"
-              onClick={() => { if (cell.cur && cell.iso) onSelectDate(cell.iso) }}
-              disabled={!cell.cur}
-              tabIndex={isSelected ? 0 : -1}
-              aria-label={ariaLabel}
-              aria-selected={isSelected}
-              aria-current={isToday ? 'date' : undefined}
-              style={{
-                height: '42px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                border: 'none',
-                padding: 0,
-                cursor: cell.cur ? 'pointer' : 'default',
-                backgroundColor: 'transparent',
-                borderRadius: 'var(--radius-md)',
-              }}
-              onFocus={focusRing}
-              onMouseEnter={e => {
-                if (cell.cur && !isToday && !isSelected && !markStyle) {
-                  e.currentTarget.style.backgroundColor = 'var(--color-sage)'
-                }
-              }}
-              onMouseLeave={e => {
-                if (!isToday && !isSelected && !markStyle) {
-                  e.currentTarget.style.backgroundColor = 'transparent'
-                }
-              }}
-            >
-              <span
-                className="tnum"
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: '50%',
-                  backgroundColor: circleBg,
-                  color: circleColor,
-                  fontFamily: 'var(--font-sans)',
-                  fontSize: 'var(--text-xs)',
-                  fontWeight: circleWeight,
-                  boxShadow: circleShadow,
-                  lineHeight: 1,
-                  transition: 'background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out)',
-                }}
-              >
-                {cell.day}
+        return (
+          <div>
+            {/* Date pill */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+              <span style={{ width: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center',
+                justifyContent: 'center', flexShrink: 0,
+                backgroundColor: isToday ? 'var(--color-forest)' : 'var(--color-sage)',
+                fontFamily: 'var(--font-sans)', fontSize: '18px', fontWeight: 700,
+                color: isToday ? '#ffffff' : 'var(--color-charcoal)' }}>
+                {selD.getDate()}
               </span>
-            </button>
-          )
-        })}
-      </div>
+              <div>
+                <p style={{ fontFamily: 'var(--font-sans)', fontSize: '13px', fontWeight: 600,
+                  color: 'var(--color-charcoal)', margin: 0 }}>
+                  {selD.toLocaleDateString('en-IN', { weekday: 'long' })}
+                </p>
+                <p style={{ fontFamily: 'var(--font-sans)', fontSize: '11px',
+                  color: 'var(--color-text-secondary)', margin: 0 }}>
+                  {selD.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
+                  {isToday && <span style={{ marginLeft: '6px', color: 'var(--color-emerald)', fontWeight: 600 }}>Today</span>}
+                </p>
+              </div>
+            </div>
 
-      {/* Legend */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', marginTop: 'var(--space-3)',
-        paddingTop: 'var(--space-3)', borderTop: '1px solid var(--color-sage)' }}>
-        {[
-          { label: 'Confirmed',         color: MARK_CONFIG.confirmed.bg },
-          { label: 'Awaiting approval', color: MARK_CONFIG.pending.bg },
-          { label: 'Completed',         color: MARK_CONFIG.completed.bg },
-          { label: 'Holiday',           color: MARK_CONFIG.holiday.bg },
-        ].map(item => (
-          <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span aria-hidden="true" style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: item.color, display: 'inline-block', flexShrink: 0 }} />
-            <span style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>{item.label}</span>
+            {/* Hour timeline */}
+            <div style={{ borderTop: '1px solid var(--color-sage)', overflowY: 'auto', maxHeight: '260px' }}>
+              {hours.map(h => {
+                const hStr = `${String(h).padStart(2, '0')}:00`
+                const slotApts = dayApts.filter(a => aptHour(a.time) === h)
+                const isCurrent = isToday && new Date().getHours() === h
+                return (
+                  <div key={h} style={{ display: 'flex', gap: '8px', minHeight: '44px', borderBottom: '1px solid var(--color-sage)',
+                    backgroundColor: isCurrent ? 'rgba(15,128,107,0.04)' : 'transparent', padding: '6px 0' }}>
+                    <span className="tnum" style={{ fontFamily: 'var(--font-sans)', fontSize: '11px', fontWeight: 500,
+                      color: isCurrent ? 'var(--color-emerald)' : 'var(--color-text-secondary)',
+                      width: '36px', flexShrink: 0, paddingTop: '2px', textAlign: 'right' }}>
+                      {hStr}
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                      {slotApts.length === 0 && isCurrent && (
+                        <div style={{ height: '2px', backgroundColor: 'var(--color-emerald)', borderRadius: '1px', margin: '4px 0 0 0' }} />
+                      )}
+                      {slotApts.map(a => {
+                        const mark = markFor(a.status)
+                        const cfg = mark ? MARK_CONFIG[mark] : null
+                        return (
+                          <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 8px',
+                            borderRadius: 'var(--radius-sm)', backgroundColor: cfg ? cfg.bg + '22' : 'var(--color-sage)',
+                            borderLeft: `3px solid ${cfg ? cfg.bg : 'var(--color-sage)'}` }}>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <p style={{ fontFamily: 'var(--font-sans)', fontSize: '12px', fontWeight: 600,
+                                color: 'var(--color-charcoal)', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {a.purpose || a.appointmentType}
+                              </p>
+                              {a.time && <p className="tnum" style={{ fontFamily: 'var(--font-sans)', fontSize: '11px',
+                                color: 'var(--color-text-secondary)', margin: '1px 0 0 0' }}>{a.time}</p>}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {dayApts.length === 0 && (
+              <p style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)',
+                color: 'var(--color-text-secondary)', textAlign: 'center', margin: '12px 0 0 0' }}>
+                No appointments scheduled
+              </p>
+            )}
           </div>
-        ))}
-      </div>
+        )
+      })()}
+
+      {/* Legend (Month + Week only) */}
+      {viewMode !== 'Day' && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)', marginTop: 'var(--space-3)',
+          paddingTop: 'var(--space-3)', borderTop: '1px solid var(--color-sage)' }}>
+          {[
+            { label: 'Confirmed',         color: MARK_CONFIG.confirmed.bg },
+            { label: 'Awaiting approval', color: MARK_CONFIG.pending.bg },
+            { label: 'Completed',         color: MARK_CONFIG.completed.bg },
+            { label: 'Holiday',           color: MARK_CONFIG.holiday.bg },
+          ].map(item => (
+            <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span aria-hidden="true" style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: item.color, display: 'inline-block', flexShrink: 0 }} />
+              <span style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>{item.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

@@ -79,7 +79,7 @@ export default function AppointmentDetail() {
   }
 
   const timeline   = getStatusTimeline(appt.status, appt.createdAt)
-  const canCancel  = ['submitted', 'approved', 'confirmed'].includes(appt.status)
+  const canCancel  = ['submitted', 'additional-info'].includes(appt.status)
 
   function handleCancel() {
     setAppointments((prev: AppointmentRecord[]) =>

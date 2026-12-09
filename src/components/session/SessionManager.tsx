@@ -58,7 +58,7 @@ export default function SessionManager({ children }: Props) {
   }, [])
 
   // ── Expiry Flow ─────────────────────────────────────────────────────────────
-  const runExpiryFlow = useCallback((reason: string) => {
+  const runExpiryFlow = useCallback(async (reason: string) => {
     // Clear all intervals / timers
     if (warnTimerRef.current) clearTimeout(warnTimerRef.current)
     if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current)
@@ -66,7 +66,7 @@ export default function SessionManager({ children }: Props) {
 
     // Clear TanStack Query cache & client state
     queryClient.clear()
-    logoutStore()
+    await logoutStore()
 
     const nextPath = getSafeNextPath()
 
@@ -170,14 +170,14 @@ export default function SessionManager({ children }: Props) {
   }, [touchServer, scheduleWarning])
 
   // ── "Sign out now" Action ───────────────────────────────────────────────────
-  const handleSignOutNow = useCallback(() => {
+  const handleSignOutNow = useCallback(async () => {
     if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current)
     setWarningOpen(false)
     try {
       broadcastChannelRef.current?.postMessage({ type: 'LOGOUT' })
     } catch { /* ok */ }
     queryClient.clear()
-    logoutStore()
+    await logoutStore()
     navigate('/login', { replace: true })
   }, [logoutStore, navigate])
 

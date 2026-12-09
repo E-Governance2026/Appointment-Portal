@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Check, AlertCircle, ChevronLeft, ChevronRight, Clock, LayoutGrid, List } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader'
 import Button from '../components/ui/Button'
 import { AUTHORITIES, MOCK_REQUESTER, canBook } from '../data/bookingSeeds'
@@ -10,23 +10,89 @@ import TimeSlotPicker from '../components/common/TimeSlotPicker'
 import { useSessionManager } from '../components/session/SessionManager'
 import { api } from '../services/apiClient'
 
-// ─── Revised booking flow (per department) ────────────────────────────────────
-const STEP_LABELS = ['Appointment with', 'Date and time', 'Reason'] as const
+// ─── Revised booking flow ─────────────────────────────────────────────────────
+const STEP_LABELS = ['Appointment with', 'Authority', 'Date and time', 'Reason'] as const
 const STEP_COUNT = STEP_LABELS.length
 
-interface BookWithOption {
-  key:          string
-  label:        string
-  sublabel:     string
-  initials:     string
-  authorityId:  string
+type BookingCategory = 'management' | 'university' | 'egov' | 'institute' | 'department'
+
+interface CategoryOption {
+  key:         BookingCategory
+  label:       string
+  sublabel:    string
+  initials:    string
+  comingSoon?: boolean
 }
 
-const BOOK_WITH_OPTIONS: BookWithOption[] = [
-  { key: 'department', label: 'Department',     sublabel: 'A general request to the department', initials: 'DP', authorityId: 'auth-vm' },
-  { key: 'auth-ss',    label: 'Shivendra sir',  sublabel: 'Academic Affairs',                    initials: 'SS', authorityId: 'auth-ss' },
-  { key: 'auth-ap',    label: 'Jaimeel sir',      sublabel: 'Human Resources',                     initials: 'JS', authorityId: 'auth-ap' },
+const CATEGORY_OPTIONS: CategoryOption[] = [
+  {
+    key: 'management',
+    label: 'Management Office',
+    sublabel: 'President & Vice Presidents',
+    initials: 'MO',
+    comingSoon: false,
+  },
+  {
+    key: 'university',
+    label: 'University Office',
+    sublabel: 'Registrar, Pro VC & Provost',
+    initials: 'UO',
+    comingSoon: false,
+  },
+  {
+    key: 'egov',
+    label: 'E-Governance Cell',
+    sublabel: 'MIS, University Portal & Administrative systems',
+    initials: 'EG',
+    comingSoon: false,
+  },
+  {
+    key: 'institute',
+    label: 'Institute',
+    sublabel: 'Constituent institutes & colleges',
+    initials: 'IN',
+    comingSoon: true,
+  },
+  {
+    key: 'department',
+    label: 'Department',
+    sublabel: 'Academic and administrative departments',
+    initials: 'DP',
+    comingSoon: true,
+  },
 ]
+
+interface AuthorityOption {
+  key:         string
+  label:       string
+  sublabel:    string
+  initials:    string
+  authorityId: string
+}
+
+const MANAGEMENT_AUTHORITIES: AuthorityOption[] = [
+  { key: 'auth-pres',  label: 'Dr. Devanshu Patel',      sublabel: 'President',      initials: 'DP', authorityId: 'auth-pres'  },
+  { key: 'auth-vp-pp', label: 'Dr. Parul Patel',         sublabel: 'Vice President', initials: 'PP', authorityId: 'auth-vp-pp' },
+  { key: 'auth-vp-kp', label: 'Dr. Komal Patel',         sublabel: 'Vice President', initials: 'KP', authorityId: 'auth-vp-kp' },
+  { key: 'auth-vp-gp', label: 'Dr. Geetika Madan Patel', sublabel: 'Vice President', initials: 'GP', authorityId: 'auth-vp-gp' },
+]
+
+const UNIVERSITY_AUTHORITIES: AuthorityOption[] = [
+  { key: 'auth-uo-mp', label: 'Dr. Manish Pandya',       sublabel: 'Registrar', initials: 'MP', authorityId: 'auth-uo-mp' },
+  { key: 'auth-uo-ks', label: 'Dr. Kunjal Sinha',        sublabel: 'Pro VC',    initials: 'KS', authorityId: 'auth-uo-ks' },
+  { key: 'auth-uo-km', label: 'Dr. K N Madhusoodanan',   sublabel: 'Provost',   initials: 'KM', authorityId: 'auth-uo-km' },
+]
+
+const EGOV_AUTHORITIES: AuthorityOption[] = [
+  { key: 'auth-ss', label: 'Shivendra sir', sublabel: 'Academic Affairs', initials: 'SS', authorityId: 'auth-ss' },
+  { key: 'auth-ap', label: 'Jaimeel sir',   sublabel: 'Human Resources',  initials: 'JS', authorityId: 'auth-ap' },
+]
+
+const CATEGORY_AUTHORITIES: Partial<Record<BookingCategory, AuthorityOption[]>> = {
+  management: MANAGEMENT_AUTHORITIES,
+  university: UNIVERSITY_AUTHORITIES,
+  egov:       EGOV_AUTHORITIES,
+}
 
 function fmtTime(hhmm: string): string {
   if (!hhmm) return ''
@@ -48,7 +114,9 @@ export default function BookAppointmentNew() {
   if (!canBook(MOCK_REQUESTER.role)) return <AccessDenied />
 
   const [step, setStep] = useState(1)
-  const [optionKey, setOptionKey] = useState('')
+  const [category, setCategory] = useState<BookingCategory | ''>('')
+  const [authorityKey, setAuthorityKey] = useState('')
+  const [authorityView, setAuthorityView] = useState<'card' | 'list'>('card')
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
   const [subject, setSubject] = useState('')
@@ -62,16 +130,16 @@ export default function BookAppointmentNew() {
   const idempotencyKey = useRef(crypto.randomUUID())
 
   // Check if form has unsaved modifications
-  const isDirty = Boolean(optionKey || date || time || subject || description)
+  const isDirty = Boolean(category || authorityKey || date || time || subject || description)
 
   // Passive autosave function — never extends server session idle timer
   const saveDraftPassive = useCallback(async () => {
     try {
       await api.post('/appointments/draft', {
-        draft: { optionKey, date, time, subject, description, mode, step },
+        draft: { category, authorityKey, optionKey: authorityKey, date, time, subject, description, mode, step },
       }, { passive: true })
     } catch { /* best effort */ }
-  }, [optionKey, date, time, subject, description, mode, step])
+  }, [category, authorityKey, date, time, subject, description, mode, step])
 
   // 1. Autosave when warning dialog opens if form has unsaved changes
   useEffect(() => {
@@ -94,12 +162,21 @@ export default function BookAppointmentNew() {
   // 3. Resume draft on mount (e.g. after login redirect with next)
   useEffect(() => {
     let mounted = true
-    api.get<{ draft?: { optionKey?: string; date?: string; time?: string; subject?: string; description?: string; mode?: 'physical' | 'online'; step?: number } | null }>('/appointments/draft')
+    api.get<{ draft?: { category?: BookingCategory | 'president'; authorityKey?: string; optionKey?: string; date?: string; time?: string; subject?: string; description?: string; mode?: 'physical' | 'online'; step?: number } | null }>('/appointments/draft')
       .then(res => {
         if (!mounted || !res?.draft) return
         const d = res.draft
-        if (d.optionKey || d.subject || d.description || d.date) {
-          if (d.optionKey) setOptionKey(d.optionKey)
+        if (d.category || d.authorityKey || d.optionKey || d.subject || d.description || d.date) {
+          if (d.category) {
+            setCategory(d.category === 'president' ? 'management' : d.category)
+          } else if (d.optionKey) {
+            setCategory('egov')
+          }
+          if (d.authorityKey) {
+            setAuthorityKey(d.authorityKey)
+          } else if (d.optionKey && d.optionKey !== 'department') {
+            setAuthorityKey(d.optionKey)
+          }
           if (d.date) setDate(d.date)
           if (d.time) setTime(d.time)
           if (d.subject) setSubject(d.subject)
@@ -114,20 +191,31 @@ export default function BookAppointmentNew() {
     return () => { mounted = false }
   }, [])
 
-  const selectedOption = BOOK_WITH_OPTIONS.find(o => o.key === optionKey)
-  const authority = AUTHORITIES.find(a => a.id === selectedOption?.authorityId)
-  const withLabel = selectedOption?.label ?? 'the authority'
+  const activeAuthorityList = category ? (CATEGORY_AUTHORITIES[category] ?? []) : []
+  const isActiveCategory = Boolean(category && CATEGORY_AUTHORITIES[category])
+  const supportsCardView = category === 'management' || category === 'university'
+  const effectiveAuthorityView: 'card' | 'list' = supportsCardView ? authorityView : 'list'
+  const selectedAuthority = activeAuthorityList.find(o => o.key === authorityKey)
+  const authority = AUTHORITIES.find(a => a.id === selectedAuthority?.authorityId)
+  const withLabel = selectedAuthority?.label ?? 'the authority'
 
   function validate(current: number): boolean {
     const e: Record<string, string> = {}
     if (current === 1) {
-      if (!optionKey) e.option = 'Select who the appointment is with.'
+      if (!category) e.category = 'Select who the appointment is with.'
     }
     if (current === 2) {
+      if (isActiveCategory) {
+        if (!authorityKey) e.authority = 'Select an authority.'
+      } else {
+        e.authority = `Appointments for ${category === 'institute' ? 'Institute' : 'Department'} are coming soon.`
+      }
+    }
+    if (current === 3) {
       if (date && !time) e.time = 'Select a time, or clear the date to let the authority propose one.'
       if (time && !date) e.date = 'Select a date, or clear the time to let the authority propose one.'
     }
-    if (current === 3) {
+    if (current === 4) {
       if (!subject.trim()) e.subject = 'Enter a short subject.'
       if (!description.trim()) e.description = 'Describe the reason for the appointment.'
     }
@@ -208,7 +296,6 @@ export default function BookAppointmentNew() {
         </div>
       )}
 
-
       {/* Stepper */}
       <ol style={{ display: 'flex', gap: 'var(--space-2)', listStyle: 'none', margin: '0 0 var(--space-6) 0', padding: 0, flexWrap: 'wrap' }}>
         {STEP_LABELS.map((label, i) => {
@@ -243,39 +330,440 @@ export default function BookAppointmentNew() {
           </div>
         )}
 
-        {/* ── Step 1: Appointment with (three fixed options) ── */}
+        {/* ── Step 1: Appointment with (Management Office, University Office, E-Governance Cell, Institute, Department) ── */}
         {step === 1 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
             <span style={labelStyle}>Appointment with<span style={reqStyle}> *</span></span>
             <div role="radiogroup" aria-label="Appointment with" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-              {BOOK_WITH_OPTIONS.map(opt => {
-                const selected = opt.key === optionKey
+              {CATEGORY_OPTIONS.map(opt => {
+                const selected = opt.key === category
                 return (
-                  <button key={opt.key} type="button" role="radio" aria-checked={selected}
-                    onClick={() => { setOptionKey(opt.key); setErrors({}) }}
-                    style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', textAlign: 'left',
-                      padding: '14px', borderRadius: 'var(--radius-md)', cursor: 'pointer',
+                  <button
+                    key={opt.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => {
+                      if (opt.key !== category) {
+                        setAuthorityKey('')
+                      }
+                      setAuthorityView('card')
+                      setCategory(opt.key)
+                      setErrors({})
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 'var(--space-3)',
+                      textAlign: 'left',
+                      padding: '14px',
+                      borderRadius: 'var(--radius-md)',
+                      cursor: 'pointer',
                       border: `1.5px solid ${selected ? 'var(--color-forest)' : 'var(--color-sage)'}`,
-                      backgroundColor: selected ? 'rgb(7 59 53 / 0.04)' : 'var(--color-ivory)' }}>
-                    <span aria-hidden="true" style={{ width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0,
-                      backgroundColor: 'var(--color-sage)', color: 'var(--color-charcoal)', display: 'flex',
-                      alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 'var(--text-sm)' }}>
-                      {opt.initials}
-                    </span>
-                    <span style={{ minWidth: 0 }}>
-                      <span style={{ display: 'block', fontFamily: 'var(--font-sans)', fontWeight: 600, fontSize: 'var(--text-base)', color: 'var(--color-charcoal)' }}>{opt.label}</span>
-                      <span style={{ display: 'block', fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>{opt.sublabel}</span>
-                    </span>
+                      backgroundColor: selected ? 'rgb(7 59 53 / 0.04)' : 'var(--color-ivory)',
+                      transition: 'border-color 0.15s ease, background-color 0.15s ease',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0 }}>
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: '40px',
+                          height: '40px',
+                          borderRadius: '50%',
+                          flexShrink: 0,
+                          backgroundColor: selected ? 'var(--color-forest)' : 'var(--color-sage)',
+                          color: selected ? '#ffffff' : 'var(--color-charcoal)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontFamily: 'var(--font-sans)',
+                          fontWeight: 700,
+                          fontSize: 'var(--text-sm)',
+                          transition: 'background-color 0.15s ease, color 0.15s ease',
+                        }}
+                      >
+                        {opt.initials}
+                      </span>
+                      <span style={{ minWidth: 0 }}>
+                        <span style={{ display: 'block', fontFamily: 'var(--font-sans)', fontWeight: 600, fontSize: 'var(--text-base)', color: 'var(--color-charcoal)' }}>
+                          {opt.label}
+                        </span>
+                        <span style={{ display: 'block', fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
+                          {opt.sublabel}
+                        </span>
+                      </span>
+                    </div>
+
+                    {opt.comingSoon && (
+                      <span
+                        style={{
+                          flexShrink: 0,
+                          fontFamily: 'var(--font-sans)',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          letterSpacing: '0.03em',
+                          textTransform: 'uppercase',
+                          padding: '3px 8px',
+                          borderRadius: '9999px',
+                          backgroundColor: '#fef3c7',
+                          color: '#92400e',
+                          border: '1px solid #fde68a',
+                        }}
+                      >
+                        Coming soon
+                      </span>
+                    )}
                   </button>
                 )
               })}
             </div>
-            {errors.option && <p style={errStyle}>{errors.option}</p>}
+            {errors.category && <p style={errStyle}>{errors.category}</p>}
           </div>
         )}
 
-        {/* ── Step 2: Date and time (optional) ── */}
+        {/* ── Step 2: Authority ── */}
         {step === 2 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+            {isActiveCategory ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+                  <span style={{ ...labelStyle, marginBottom: 0 }}>Select authority<span style={reqStyle}> *</span></span>
+                  {supportsCardView && (
+                    <div
+                      role="group"
+                      aria-label="Authority view layout"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '2px',
+                        padding: '3px',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--color-sage)',
+                        backgroundColor: 'var(--color-cream)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={authorityView === 'card'}
+                        onClick={() => setAuthorityView('card')}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          padding: '5px 10px',
+                          borderRadius: 'calc(var(--radius-md) - 2px)',
+                          border: 'none',
+                          cursor: 'pointer',
+                          fontFamily: 'var(--font-sans)',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          backgroundColor: authorityView === 'card' ? 'var(--color-forest)' : 'transparent',
+                          color: authorityView === 'card' ? '#ffffff' : 'var(--color-text-secondary)',
+                          transition: 'background-color 0.15s ease, color 0.15s ease',
+                        }}
+                      >
+                        <LayoutGrid size={13} aria-hidden="true" />
+                        Card
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={authorityView === 'list'}
+                        onClick={() => setAuthorityView('list')}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          padding: '5px 10px',
+                          borderRadius: 'calc(var(--radius-md) - 2px)',
+                          border: 'none',
+                          cursor: 'pointer',
+                          fontFamily: 'var(--font-sans)',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          backgroundColor: authorityView === 'list' ? 'var(--color-forest)' : 'transparent',
+                          color: authorityView === 'list' ? '#ffffff' : 'var(--color-text-secondary)',
+                          transition: 'background-color 0.15s ease, color 0.15s ease',
+                        }}
+                      >
+                        <List size={13} aria-hidden="true" />
+                        List
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {effectiveAuthorityView === 'card' ? (
+                  <div
+                    role="radiogroup"
+                    aria-label="Select authority"
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: activeAuthorityList.length === 3
+                        ? 'repeat(auto-fit, minmax(195px, 1fr))'
+                        : 'repeat(auto-fit, minmax(240px, 1fr))',
+                      gap: 'var(--space-3)',
+                    }}
+                  >
+                    {activeAuthorityList.map(opt => {
+                      const selected = opt.key === authorityKey
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            setAuthorityKey(opt.key)
+                            setErrors({})
+                          }}
+                          style={{
+                            position: 'relative',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            textAlign: 'center',
+                            gap: '10px',
+                            padding: '22px 16px',
+                            borderRadius: 'var(--radius-md)',
+                            cursor: 'pointer',
+                            minWidth: 0,
+                            border: `1.5px solid ${selected ? 'var(--color-forest)' : 'var(--color-sage)'}`,
+                            backgroundColor: selected ? 'rgb(7 59 53 / 0.04)' : 'var(--color-ivory)',
+                            boxShadow: selected ? '0 2px 10px rgb(7 59 53 / 0.08)' : '0 1px 2px rgb(23 37 34 / 0.03)',
+                            transition: 'border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease',
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              position: 'absolute',
+                              top: '12px',
+                              right: '12px',
+                              width: '18px',
+                              height: '18px',
+                              borderRadius: '50%',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              border: `1.5px solid ${selected ? 'var(--color-forest)' : 'var(--color-sage)'}`,
+                              backgroundColor: selected ? 'var(--color-forest)' : 'transparent',
+                              color: '#ffffff',
+                              transition: 'border-color 0.15s ease, background-color 0.15s ease',
+                            }}
+                          >
+                            {selected && <Check size={11} strokeWidth={3} />}
+                          </span>
+
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              width: '52px',
+                              height: '52px',
+                              borderRadius: '50%',
+                              flexShrink: 0,
+                              backgroundColor: selected ? 'var(--color-forest)' : 'var(--color-sage)',
+                              color: selected ? '#ffffff' : 'var(--color-charcoal)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontFamily: 'var(--font-sans)',
+                              fontWeight: 700,
+                              fontSize: '15px',
+                              letterSpacing: '0.02em',
+                              transition: 'background-color 0.15s ease, color 0.15s ease',
+                            }}
+                          >
+                            {opt.initials}
+                          </span>
+
+                          <span style={{ minWidth: 0, width: '100%' }}>
+                            <span
+                              style={{
+                                display: 'block',
+                                fontFamily: 'var(--font-sans)',
+                                fontWeight: 600,
+                                fontSize: '15px',
+                                lineHeight: 1.35,
+                                color: 'var(--color-charcoal)',
+                                wordBreak: 'break-word',
+                              }}
+                            >
+                              {opt.label}
+                            </span>
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                marginTop: '6px',
+                                padding: '2px 10px',
+                                borderRadius: '9999px',
+                                fontFamily: 'var(--font-sans)',
+                                fontSize: '12px',
+                                fontWeight: 500,
+                                backgroundColor: selected ? 'rgb(7 59 53 / 0.1)' : 'var(--color-cream)',
+                                color: selected ? 'var(--color-forest)' : 'var(--color-text-secondary)',
+                                border: `1px solid ${selected ? 'rgb(7 59 53 / 0.2)' : 'var(--color-sage)'}`,
+                              }}
+                            >
+                              {opt.sublabel}
+                            </span>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div role="radiogroup" aria-label="Select authority" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                    {activeAuthorityList.map(opt => {
+                      const selected = opt.key === authorityKey
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            setAuthorityKey(opt.key)
+                            setErrors({})
+                          }}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 'var(--space-3)',
+                            textAlign: 'left',
+                            padding: '14px',
+                            borderRadius: 'var(--radius-md)',
+                            cursor: 'pointer',
+                            border: `1.5px solid ${selected ? 'var(--color-forest)' : 'var(--color-sage)'}`,
+                            backgroundColor: selected ? 'rgb(7 59 53 / 0.04)' : 'var(--color-ivory)',
+                            transition: 'border-color 0.15s ease, background-color 0.15s ease',
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              width: '40px',
+                              height: '40px',
+                              borderRadius: '50%',
+                              flexShrink: 0,
+                              backgroundColor: selected ? 'var(--color-forest)' : 'var(--color-sage)',
+                              color: selected ? '#ffffff' : 'var(--color-charcoal)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontFamily: 'var(--font-sans)',
+                              fontWeight: 700,
+                              fontSize: 'var(--text-sm)',
+                              transition: 'background-color 0.15s ease, color 0.15s ease',
+                            }}
+                          >
+                            {opt.initials}
+                          </span>
+                          <span style={{ minWidth: 0 }}>
+                            <span style={{ display: 'block', fontFamily: 'var(--font-sans)', fontWeight: 600, fontSize: 'var(--text-base)', color: 'var(--color-charcoal)' }}>
+                              {opt.label}
+                            </span>
+                            <span style={{ display: 'block', fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
+                              {opt.sublabel}
+                            </span>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+                {errors.authority && <p style={errStyle}>{errors.authority}</p>}
+              </>
+            ) : (
+              /* Coming soon view for Institute or Department */
+              <div
+                style={{
+                  padding: 'var(--space-6)',
+                  textAlign: 'center',
+                  backgroundColor: 'var(--color-ivory)',
+                  border: '1px solid var(--color-sage)',
+                  borderRadius: 'var(--radius-md)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 'var(--space-3)',
+                }}
+              >
+                <div
+                  style={{
+                    width: '48px',
+                    height: '48px',
+                    borderRadius: '50%',
+                    backgroundColor: '#fef3c7',
+                    color: '#92400e',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Clock size={24} aria-hidden="true" />
+                </div>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    letterSpacing: '0.04em',
+                    textTransform: 'uppercase',
+                    padding: '3px 10px',
+                    borderRadius: '9999px',
+                    backgroundColor: '#fef3c7',
+                    color: '#92400e',
+                    border: '1px solid #fde68a',
+                  }}
+                >
+                  Coming soon
+                </span>
+                <h3
+                  style={{
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: '18px',
+                    fontWeight: 600,
+                    color: 'var(--color-charcoal)',
+                    margin: 0,
+                  }}
+                >
+                  {category === 'institute' ? 'Institute' : 'Department'} appointments
+                </h3>
+                <p
+                  style={{
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: 'var(--text-sm)',
+                    color: 'var(--color-text-secondary)',
+                    margin: 0,
+                    maxWidth: '440px',
+                    lineHeight: 1.5,
+                  }}
+                >
+                  Online appointment booking for {category === 'institute' ? 'Institute' : 'Department'} is currently coming soon. You can book an appointment with E-Governance Cell officers now.
+                </p>
+                <div style={{ marginTop: 'var(--space-2)' }}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setCategory('egov')
+                      setErrors({})
+                    }}
+                  >
+                    Select E-Governance Cell
+                  </Button>
+                </div>
+                {errors.authority && <p style={errStyle}>{errors.authority}</p>}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── Step 3: Date and time (optional) ── */}
+        {step === 3 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
             <div style={{ padding: '12px 14px', backgroundColor: 'var(--color-cream)', border: '1px solid var(--color-sage)', borderRadius: 'var(--radius-md)' }}>
               <p style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.5 }}>
@@ -314,8 +802,8 @@ export default function BookAppointmentNew() {
           </div>
         )}
 
-        {/* ── Step 3: Reason ── */}
-        {step === 3 && (
+        {/* ── Step 4: Reason ── */}
+        {step === 4 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
             <div>
               <label htmlFor="subject" style={labelStyle}>Subject<span style={reqStyle}> *</span></label>
@@ -376,7 +864,13 @@ export default function BookAppointmentNew() {
                 <ChevronLeft size={16} aria-hidden="true" /> Back
               </Button>
             )}
-            <Button variant="primary" size="md" onClick={next} loading={submitting}>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={next}
+              loading={submitting}
+              disabled={step === 2 && !isActiveCategory}
+            >
               {step < STEP_COUNT ? <>Next <ChevronRight size={16} aria-hidden="true" /></> : 'Save appointment'}
             </Button>
           </div>

@@ -24,22 +24,24 @@ export const DEMO_USERS: Record<Role, AuthUser> = {
 }
 
 interface AuthState {
-  user:         AuthUser | null
-  isLoading:    boolean
-  loginAs:      (role: Role) => void
-  login:        (email: string, password: string) => Promise<{ mfaRequired?: boolean; tempSessionId?: string; mustChangePassword?: boolean } | void>
-  verifyMfa:    (code: string, tempSessionId?: string) => Promise<{ mustChangePassword?: boolean } | void>
+  user:          AuthUser | null
+  isLoading:     boolean
+  isLoggingOut:  boolean   // blocks refreshUser from re-hydrating during logout
+  loginAs:       (role: Role) => void
+  login:         (email: string, password: string) => Promise<{ mfaRequired?: boolean; tempSessionId?: string; mustChangePassword?: boolean } | void>
+  verifyMfa:     (code: string, tempSessionId?: string) => Promise<{ mustChangePassword?: boolean } | void>
   verifyRecoveryCode: (recoveryCode: string, tempSessionId?: string) => Promise<{ mustChangePassword?: boolean } | void>
-  logout:       () => void
-  refreshUser:  () => Promise<AuthUser | null>
-  can:          (action: Action) => boolean
-  canSeeRoute:  (route: string) => boolean
+  logout:        () => Promise<void>
+  refreshUser:   () => Promise<AuthUser | null>
+  can:           (action: Action) => boolean
+  canSeeRoute:   (route: string) => boolean
 }
 
 // Memory-only user state — never written to localStorage or sessionStorage
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: !import.meta.env.VITE_API_BASE_URL ? DEMO_USERS.admin_dispatcher : null,
   isLoading: false,
+  isLoggingOut: false,
 
   loginAs: (role) => {
     const user = DEMO_USERS[role]
@@ -130,18 +132,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return { mustChangePassword: res.mustChangePassword }
   },
 
-  logout: () => {
-    // Notify server to destroy session and clear cookies
-    if (import.meta.env.VITE_API_BASE_URL) {
-      api.post('/auth/logout', undefined, { passive: false }).catch(() => { /* ignore */ })
-    }
+  logout: async () => {
+    // Mark logging-out immediately so refreshUser won't re-hydrate during the flow
+    set({ isLoggingOut: true, user: null })
     setToken(null)
     setCsrfToken(null)
-    set({ user: null })
+    // Notify server to destroy session and clear cookies; best-effort
+    if (import.meta.env.VITE_API_BASE_URL) {
+      try { await api.post('/auth/logout') } catch { /* ignore — session still cleared client-side */ }
+    }
+    set({ isLoggingOut: false })
   },
 
   refreshUser: async () => {
     if (!import.meta.env.VITE_API_BASE_URL) return get().user
+    // Don't re-hydrate while a logout is in progress
+    if (get().isLoggingOut) return null
     set({ isLoading: true })
     try {
       const res = await api.get<{

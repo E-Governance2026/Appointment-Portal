@@ -445,9 +445,9 @@ export function dtoToRecord(d: BackendAppointmentDto): AppointmentRecord {
     id:                d.id,
     date:              d.date ?? '',
     time:              d.time ?? '',
-    requester:         d.requester,
+    requester:         d.requester ?? '',
     requesterId:       d.requesterId,
-    requesterInitials: d.requesterInitials || initialsOf(d.requester),
+    requesterInitials: d.requesterInitials || initialsOf(d.requester ?? ''),
     appointmentType:   d.typeName ?? '',
     authority:         d.authorityName ?? '',
     authorityInitials: initialsOf(d.authorityName ?? ''),
@@ -543,10 +543,9 @@ export function getStatusTimeline(
     ]
   }
   return [
-    { label: 'Submitted',    description: 'Request submitted.',                timestamp: fmt(created), done: true,  active: false },
-    { label: 'Under review', description: 'Authority is reviewing.',           timestamp: fmt(add(2)),  done: ['approved','confirmed','rescheduled','completed'].includes(status), active: status === 'submitted' },
-    { label: 'Approved',     description: 'Request approved.',                 timestamp: fmt(add(6)),  done: ['confirmed','completed'].includes(status), active: status === 'approved' },
-    { label: 'Confirmed',    description: 'Appointment confirmed.',            timestamp: '',           done: status === 'completed', active: status === 'confirmed' },
-    { label: 'Completed',    description: 'Appointment completed.',            timestamp: '',           done: status === 'completed', active: false },
+    { label: 'Submitted',           description: 'Request submitted.',                    timestamp: fmt(created), done: true,  active: false },
+    { label: 'Under review',        description: 'Authority is reviewing.',               timestamp: fmt(add(2)),  done: ['approved','confirmed','rescheduled','completed'].includes(status), active: status === 'submitted' },
+    { label: 'Approved / Confirmed', description: 'Request approved and confirmed.',      timestamp: fmt(add(6)),  done: ['approved','confirmed','completed'].includes(status), active: false },
+    { label: 'Completed',           description: 'Appointment completed.',                timestamp: '',           done: status === 'completed', active: false },
   ]
 }

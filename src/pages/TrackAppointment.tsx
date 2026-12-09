@@ -1,21 +1,35 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, ArrowLeft, CheckCircle2, Calendar, Clock, Building2, User, Video, MapPin } from 'lucide-react'
+import { Search, ArrowLeft, CheckCircle2, Calendar, Clock, Building2, User, Video, MapPin, Mail } from 'lucide-react'
 import StatusBadge from '../components/common/StatusBadge'
 import Logo from '../components/ui/Logo'
 import { SEED_APPOINTMENTS, getStatusTimeline, dtoToRecord, type AppointmentRecord } from '../data/mockAppointments'
 import { api } from '../services/apiClient'
 import GoogleMeetCard from '../components/common/GoogleMeetCard'
 import { getAppointmentMeetLink } from '../utils/googleMeet'
+import { useAuthStore } from '../store/authStore'
 
 // Under the real backend, tracking uses the public GET /track/:id endpoint
 // (no sign-in required). Under mock it searches the seed by id.
-const USE_BACKEND = import.meta.env.VITE_DATA_SOURCE === 'supabase'
+const USE_BACKEND = !!(import.meta.env.VITE_API_BASE_URL)
+
+// Real seeded appointment IDs from the database — used as quick-fill hints.
+// Update these to reflect actual IDs present in Supabase.
+const HINT_IDS = [
+  'APT-2026-5977',
+  'APT-2026-110301',
+  'APT-2026-110302',
+  'APT-2026-110303',
+  'APT-2026-110304',
+]
 
 // ─── TrackAppointment Page ────────────────────────────────────────────────────
 export default function TrackAppointment() {
   const navigate = useNavigate()
+  const currentUser = useAuthStore(s => s.user)
   const [inputId, setInputId] = useState('')
+  // Pre-fill email from logged-in user; otherwise blank
+  const [inputEmail, setInputEmail] = useState(currentUser?.email ?? '')
   const [searched, setSearched] = useState(false)
   const [result, setResult] = useState<AppointmentRecord | null>(null)
 
@@ -23,10 +37,20 @@ export default function TrackAppointment() {
     const ref = inputId.trim()
     if (!ref) return
     if (USE_BACKEND) {
+      const email = inputEmail.trim()
+      if (!email) {
+        // Show a validation message by marking searched with null result
+        setResult(null)
+        setSearched(true)
+        return
+      }
       try {
-        const res = await api.get<{ appointment: Parameters<typeof dtoToRecord>[0] }>(`/track/${encodeURIComponent(ref)}`)
+        const res = await api.get<{ appointment: Parameters<typeof dtoToRecord>[0] }>(
+          `/track/${encodeURIComponent(ref)}?identifier=${encodeURIComponent(email)}`
+        )
         setResult(dtoToRecord(res.appointment))
-      } catch {
+      } catch (err) {
+        console.error('[TrackAppointment] lookup failed:', err)
         setResult(null)
       }
       setSearched(true)
@@ -94,11 +118,12 @@ export default function TrackAppointment() {
               Track Your Appointment
             </h2>
             <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-              Enter your Appointment ID to check the current status and updates.
+              Enter your Appointment ID and registered email to check the current status.
             </p>
           </div>
 
-          <div className="flex gap-2">
+          {/* Appointment ID row */}
+          <div className="flex gap-2 mb-3">
             <div className="flex-1 relative">
               <Search
                 size={13}
@@ -110,29 +135,52 @@ export default function TrackAppointment() {
                 value={inputId}
                 onChange={e => { setInputId(e.target.value); setSearched(false) }}
                 onKeyDown={handleKeyDown}
-                placeholder="e.g. APT-2026-100067"
+                placeholder="e.g. APT-2026-5977"
                 className="input pl-8"
               />
             </div>
-            <button
-              onClick={handleSearch}
-              className="btn-primary px-5 text-xs"
-              disabled={!inputId.trim()}
-              style={{ opacity: !inputId.trim() ? 0.6 : 1 }}
-            >
-              Track
-            </button>
           </div>
+
+          {/* Email (identifier / second factor) row */}
+          {USE_BACKEND && (
+            <div className="flex gap-2 mb-3">
+              <div className="flex-1 relative">
+                <Mail
+                  size={13}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  style={{ color: 'var(--color-text-muted)' }}
+                />
+                <input
+                  type="email"
+                  value={inputEmail}
+                  onChange={e => { setInputEmail(e.target.value); setSearched(false) }}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Your registered email address"
+                  className="input pl-8"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Track button */}
+          <button
+            onClick={handleSearch}
+            className="btn-primary w-full text-sm py-2"
+            disabled={!inputId.trim() || (USE_BACKEND && !inputEmail.trim())}
+            style={{ opacity: (!inputId.trim() || (USE_BACKEND && !inputEmail.trim())) ? 0.6 : 1 }}
+          >
+            Track
+          </button>
 
           {/* Quick fill hints */}
           <div className="mt-3 flex flex-wrap gap-2">
             <p className="text-xs w-full" style={{ color: 'var(--color-text-muted)' }}>
               Try these IDs:
             </p>
-            {SEED_APPOINTMENTS.slice(0, 4).map((a: AppointmentRecord) => (
+            {(USE_BACKEND ? HINT_IDS : SEED_APPOINTMENTS.slice(0, 4).map((a: AppointmentRecord) => a.id)).map((id: string) => (
               <button
-                key={a.id}
-                onClick={() => { setInputId(a.id); setSearched(false) }}
+                key={id}
+                onClick={() => { setInputId(id); setSearched(false) }}
                 className="text-xs px-2 py-1 rounded-lg transition-colors"
                 style={{
                   backgroundColor: 'var(--color-bg)',
@@ -142,7 +190,7 @@ export default function TrackAppointment() {
                 onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-secondary)')}
                 onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
               >
-                {a.id}
+                {id}
               </button>
             ))}
           </div>
