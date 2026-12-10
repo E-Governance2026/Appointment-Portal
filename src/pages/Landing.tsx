@@ -149,7 +149,7 @@ export default function Landing() {
       {/* Hero */}
       <Section>
         <Container>
-          <div className="hero-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '3rem', alignItems: 'center', overflow: 'hidden' }}>
+          <div className="hero-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1.15fr', gap: '2.5rem', alignItems: 'center' }}>
             <div>
               <h1 style={{ fontFamily: FONT_SERIF, fontWeight: 600, fontSize: 'clamp(2rem, 4vw, 3rem)',
                 lineHeight: 1.17, color: 'var(--color-charcoal)', margin: '0 0 1.25rem 0', textWrap: 'balance' }}>
@@ -165,11 +165,11 @@ export default function Landing() {
               </div>
             </div>
 
-            <div className="hero-image" style={{ flex: '0 0 auto', width: '45%', minWidth: '280px', maxWidth: '480px', borderRadius: '12px', overflow: 'hidden', backgroundColor: '#EBF4F0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="hero-image" style={{ width: '100%', borderRadius: '16px', overflow: 'hidden', backgroundColor: '#EBF4F0', boxShadow: '0 12px 32px rgb(23 37 34 / 0.1)' }}>
               <img
                 src="/images/campus-naac.jpg"
                 alt="Parul University — India's youngest NAAC A++ accredited university"
-                style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'contain' }}
+                style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'cover' }}
               />
             </div>
           </div>
