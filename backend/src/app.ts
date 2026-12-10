@@ -142,6 +142,32 @@ export function createApp() {
   app.use('/auth', authLimiter, authRouter)
   app.use('/api/auth', authLimiter, authRouter)
 
+  // Public slot availability check (no auth — returns only times, no PII).
+  // Extracted here before the authenticated /appointments mount so the session
+  // middleware doesn't block unauthenticated booking-flow slot checks.
+  app.get('/appointments/slots', async (req, res) => {
+    try {
+      const { getSupabase } = await import('./lib/supabase.js')
+      const authorityId = String(req.query.authorityId ?? '').trim()
+      const date        = String(req.query.date ?? '').trim()
+      if (!authorityId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return res.json({ bookedSlots: [] })
+      }
+      const supabase = getSupabase()
+      const { data, error } = await supabase
+        .from('appointments')
+        .select('time')
+        .eq('authority_id', authorityId)
+        .eq('date', date)
+        .not('status', 'in', '(cancelled,rejected,not-reported)')
+        .not('time', 'is', null)
+      if (error) return res.json({ bookedSlots: [] })
+      const bookedSlots = (data ?? []).map((r: { time: string }) => r.time).filter(Boolean)
+      res.setHeader('Cache-Control', 'no-store')
+      res.json({ bookedSlots })
+    } catch { res.json({ bookedSlots: [] }) }
+  })
+
   // Session middleware: enforces idle/absolute timeout + Cache-Control + CSRF
   // origin check on every authenticated (non-auth, non-track) route.
   app.use('/appointments',     sessionMiddleware(), appointmentsRouter)

@@ -136,6 +136,33 @@ appointmentsRouter.get(
   },
 )
 
+// GET /appointments/slots?authorityId=&date= — public endpoint returning booked
+// time slots for an authority on a given date. No auth required (returns only
+// times, no personal data). Used by the booking flow to grey out taken slots.
+appointmentsRouter.get('/slots', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const authorityId = String(req.query.authorityId ?? '').trim()
+    const date        = String(req.query.date ?? '').trim()
+    if (!authorityId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.json({ bookedSlots: [] })
+    }
+    const supabase = getSupabase()
+    const { data, error } = await supabase
+      .from('appointments')
+      .select('time')
+      .eq('authority_id', authorityId)
+      .eq('date', date)
+      .not('status', 'in', '(cancelled,rejected,not-reported)')
+      .not('time', 'is', null)
+    if (error) throw new HttpError('internal_error', error.message)
+    const bookedSlots = (data ?? []).map(r => r.time as string).filter(Boolean)
+    res.setHeader('Cache-Control', 'no-store')
+    res.json({ bookedSlots })
+  } catch (err) {
+    next(err)
+  }
+})
+
 // GET /appointments/reception/queue?date=YYYY-MM-DD — reception desk queue
 appointmentsRouter.get(
   '/reception/queue',

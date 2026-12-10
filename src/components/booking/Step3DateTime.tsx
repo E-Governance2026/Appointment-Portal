@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { useBookingStore } from '../../store/bookingStore'
+import { api } from '../../services/apiClient'
 
 // ─── 30-minute slots 09:00–17:00 ──────────────────────────────────────────────
 const SLOTS: string[] = []
@@ -20,23 +22,51 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-// ─── Step 2: Date and time (optional) ─────────────────────────────────────────
+// ─── Step: Date and time (optional) ───────────────────────────────────────────
 export default function Step3DateTime() {
-  const date     = useBookingStore(s => s.date)
-  const time     = useBookingStore(s => s.time)
-  const errors   = useBookingStore(s => s.stepErrors[2])
-  const setDate  = useBookingStore(s => s.setDate)
-  const setTime  = useBookingStore(s => s.setTime)
+  const date        = useBookingStore(s => s.date)
+  const time        = useBookingStore(s => s.time)
+  const authorityId = useBookingStore(s => s.authorityId)
+  const errors      = useBookingStore(s => s.stepErrors[2])
+  const setDate     = useBookingStore(s => s.setDate)
+  const setTime     = useBookingStore(s => s.setTime)
 
   const authorityLabel = useBookingStore(s => {
     const id = s.authorityId
     const opts: { authorityId: string; label: string }[] = [
-      { authorityId: 'auth-vm', label: 'the department' },
-      { authorityId: 'auth-ss', label: 'Shivendra sir' },
-      { authorityId: 'auth-ap', label: 'Jaimeel sir' },
+      { authorityId: 'auth-vm',    label: 'the department' },
+      { authorityId: 'auth-ss',    label: 'Shivendra sir'  },
+      { authorityId: 'auth-ap',    label: 'Jaimeel sir'    },
+      { authorityId: 'auth-pres',  label: 'Dr. Devanshu Patel'      },
+      { authorityId: 'auth-vp-pp', label: 'Dr. Parul Patel'         },
+      { authorityId: 'auth-vp-kp', label: 'Dr. Komal Patel'         },
+      { authorityId: 'auth-vp-gp', label: 'Dr. Geetika Madan Patel' },
     ]
     return opts.find(o => o.authorityId === id)?.label ?? 'the authority'
   })
+
+  // ── Booked slots from the backend ──────────────────────────────────────────
+  const [bookedSlots, setBookedSlots] = useState<Set<string>>(new Set())
+  const [loadingSlots, setLoadingSlots] = useState(false)
+
+  useEffect(() => {
+    if (!date || !authorityId || !import.meta.env.VITE_API_BASE_URL) {
+      setBookedSlots(new Set())
+      return
+    }
+    let cancelled = false
+    setLoadingSlots(true)
+    api.get<{ bookedSlots: string[] }>(
+      `/appointments/slots?authorityId=${encodeURIComponent(authorityId)}&date=${encodeURIComponent(date)}`,
+      { passive: true } as never,
+    )
+      .then(res => {
+        if (!cancelled) setBookedSlots(new Set(res.bookedSlots))
+      })
+      .catch(() => { if (!cancelled) setBookedSlots(new Set()) })
+      .finally(() => { if (!cancelled) setLoadingSlots(false) })
+    return () => { cancelled = true }
+  }, [date, authorityId])
 
   function clear() { setDate(''); setTime('') }
 
@@ -82,10 +112,8 @@ export default function Step3DateTime() {
         {/* ── Preferred date ── */}
         <div>
           <label htmlFor="pref-date" style={{ display: 'block', fontFamily: 'var(--font-sans)',
-            fontWeight: 500, fontSize: '14px', color: 'var(--color-charcoal)',
-            marginBottom: '6px' }}>
-            Preferred date <span style={{ color: 'var(--color-text-secondary)',
-              fontWeight: 400 }}>(optional)</span>
+            fontWeight: 500, fontSize: '14px', color: 'var(--color-charcoal)', marginBottom: '6px' }}>
+            Preferred date <span style={{ color: 'var(--color-text-secondary)', fontWeight: 400 }}>(optional)</span>
           </label>
           <input
             id="pref-date"
@@ -110,8 +138,7 @@ export default function Step3DateTime() {
         <div>
           <p style={{ fontFamily: 'var(--font-sans)', fontWeight: 500, fontSize: '14px',
             color: 'var(--color-charcoal)', margin: '0 0 6px 0' }}>
-            Preferred time <span style={{ color: 'var(--color-text-secondary)',
-              fontWeight: 400 }}>(optional)</span>
+            Preferred time <span style={{ color: 'var(--color-text-secondary)', fontWeight: 400 }}>(optional)</span>
           </p>
 
           {!date ? (
@@ -119,48 +146,93 @@ export default function Step3DateTime() {
               color: 'var(--color-text-secondary)', margin: 0 }}>
               Select a date first to choose a time slot.
             </p>
+          ) : loadingSlots ? (
+            <p style={{ fontFamily: 'var(--font-sans)', fontSize: '13px',
+              color: 'var(--color-text-secondary)', margin: 0 }}>
+              Checking availability…
+            </p>
           ) : (
-            <div role="radiogroup" aria-label="Preferred time slot"
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-              {SLOTS.map(slot => {
-                const selected = slot === time
-                return (
-                  <button
-                    key={slot}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setTime(selected ? '' : slot)}
-                    style={{
-                      height: '40px',
-                      fontFamily: 'var(--font-sans)',
-                      fontSize: '13px',
-                      fontWeight: selected ? 700 : 500,
-                      border: `1.5px solid ${selected ? 'var(--color-forest)' : 'var(--color-sage)'}`,
-                      borderRadius: '6px',
-                      backgroundColor: selected ? 'var(--color-forest)' : 'var(--color-ivory)',
-                      color: selected ? '#ffffff' : 'var(--color-charcoal)',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s',
-                    }}
-                    onMouseEnter={e => { if (!selected) e.currentTarget.style.backgroundColor = 'var(--color-sage)' }}
-                    onMouseLeave={e => { if (!selected) e.currentTarget.style.backgroundColor = 'var(--color-ivory)' }}
-                    onFocus={e => { e.currentTarget.style.outline = '2px solid var(--color-emerald)' }}
-                    onBlur={e  => { e.currentTarget.style.outline = 'none' }}
-                  >
-                    {fmt(slot)}
-                  </button>
-                )
-              })}
-            </div>
+            <>
+              <div role="radiogroup" aria-label="Preferred time slot"
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                {SLOTS.map(slot => {
+                  const selected = slot === time
+                  const booked   = bookedSlots.has(slot)
+                  const disabled = booked && !selected
+
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={disabled}
+                      title={booked ? 'Already booked' : undefined}
+                      onClick={() => { if (!disabled) setTime(selected ? '' : slot) }}
+                      style={{
+                        height: '44px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '1px',
+                        fontFamily: 'var(--font-sans)',
+                        fontSize: '12px',
+                        fontWeight: selected ? 700 : 500,
+                        border: `1.5px solid ${
+                          selected ? 'var(--color-forest)'
+                          : booked  ? '#f5c6c4'
+                          : 'var(--color-sage)'}`,
+                        borderRadius: '6px',
+                        backgroundColor: selected ? 'var(--color-forest)'
+                          : booked  ? '#fce8e6'
+                          : 'var(--color-ivory)',
+                        color: selected ? '#ffffff'
+                          : booked  ? '#a04040'
+                          : 'var(--color-charcoal)',
+                        cursor: disabled ? 'not-allowed' : 'pointer',
+                        opacity: disabled ? 0.75 : 1,
+                        transition: 'all 0.15s',
+                      }}
+                      onMouseEnter={e => { if (!disabled && !selected) e.currentTarget.style.backgroundColor = 'var(--color-sage)' }}
+                      onMouseLeave={e => { if (!disabled && !selected) e.currentTarget.style.backgroundColor = booked ? '#fce8e6' : 'var(--color-ivory)' }}
+                      onFocus={e  => { if (!disabled) e.currentTarget.style.outline = '2px solid var(--color-emerald)' }}
+                      onBlur={e   => { e.currentTarget.style.outline = 'none' }}
+                    >
+                      <span>{fmt(slot)}</span>
+                      {booked && (
+                        <span style={{ fontSize: '10px', fontWeight: 600, lineHeight: 1 }}>
+                          Booked
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Legend */}
+              <div style={{ display: 'flex', gap: '16px', marginTop: '10px', flexWrap: 'wrap' }}>
+                {[
+                  { color: 'var(--color-forest)', bg: 'var(--color-forest)',  label: 'Selected' },
+                  { color: 'var(--color-charcoal)', bg: 'var(--color-ivory)', label: 'Available' },
+                  { color: '#a04040', bg: '#fce8e6',                          label: 'Already booked' },
+                ].map(item => (
+                  <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ width: '10px', height: '10px', borderRadius: '2px',
+                      backgroundColor: item.bg, border: `1px solid ${item.color}`,
+                      display: 'inline-block', flexShrink: 0 }} />
+                    <span style={{ fontFamily: 'var(--font-sans)', fontSize: '11px',
+                      color: 'var(--color-text-secondary)' }}>{item.label}</span>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
 
-          {date && time && (
+          {date && time && !bookedSlots.has(time) && (
             <p style={{ fontFamily: 'var(--font-sans)', fontSize: '12px',
               color: 'var(--color-text-secondary)', marginTop: '8px' }}>
-              Selecting a slot is a preference, not a confirmation.
-              {authorityLabel !== 'the authority' ? ` ${authorityLabel} ` : ' The authority '}
-              must still approve your request.
+              This is a preferred slot — the authority must still approve your request.
             </p>
           )}
         </div>
