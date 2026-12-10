@@ -68,13 +68,14 @@ interface AuthorityOption {
   sublabel:    string
   initials:    string
   authorityId: string
+  image?:      string   // path to photo in /images/
 }
 
 const MANAGEMENT_AUTHORITIES: AuthorityOption[] = [
-  { key: 'auth-pres',  label: 'Dr. Devanshu Patel',      sublabel: 'President',      initials: 'DP', authorityId: 'auth-pres'  },
-  { key: 'auth-vp-pp', label: 'Dr. Parul Patel',         sublabel: 'Vice President', initials: 'PP', authorityId: 'auth-vp-pp' },
-  { key: 'auth-vp-kp', label: 'Dr. Komal Patel',         sublabel: 'Vice President', initials: 'KP', authorityId: 'auth-vp-kp' },
-  { key: 'auth-vp-gp', label: 'Dr. Geetika Madan Patel', sublabel: 'Vice President', initials: 'GP', authorityId: 'auth-vp-gp' },
+  { key: 'auth-pres',  label: 'Dr. Devanshu Patel',      sublabel: 'President',      initials: 'DP', authorityId: 'auth-pres',  image: '/images/Devanshu sir.png'   },
+  { key: 'auth-vp-pp', label: 'Dr. Parul Patel',         sublabel: 'Vice President', initials: 'PP', authorityId: 'auth-vp-pp', image: '/images/Parul Mam.png'      },
+  { key: 'auth-vp-kp', label: 'Dr. Komal Patel',         sublabel: 'Vice President', initials: 'KP', authorityId: 'auth-vp-kp', image: '/images/Komal Mam.png'      },
+  { key: 'auth-vp-gp', label: 'Dr. Geetika Madan Patel', sublabel: 'Vice President', initials: 'GP', authorityId: 'auth-vp-gp', image: '/images/Geetika Mam (1).png' },
 ]
 
 const UNIVERSITY_AUTHORITIES: AuthorityOption[] = [
@@ -574,9 +575,12 @@ export default function BookAppointmentNew() {
                               fontSize: '15px',
                               letterSpacing: '0.02em',
                               transition: 'background-color 0.15s ease, color 0.15s ease',
+                              overflow: 'hidden',
                             }}
                           >
-                            {opt.initials}
+                            {opt.image
+                              ? <img src={opt.image} alt={opt.label} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                              : opt.initials}
                           </span>
 
                           <span style={{ minWidth: 0, width: '100%' }}>
@@ -657,9 +661,12 @@ export default function BookAppointmentNew() {
                               fontWeight: 700,
                               fontSize: 'var(--text-sm)',
                               transition: 'background-color 0.15s ease, color 0.15s ease',
+                              overflow: 'hidden',
                             }}
                           >
-                            {opt.initials}
+                            {opt.image
+                              ? <img src={opt.image} alt={opt.label} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                              : opt.initials}
                           </span>
                           <span style={{ minWidth: 0 }}>
                             <span style={{ display: 'block', fontFamily: 'var(--font-sans)', fontWeight: 600, fontSize: 'var(--text-base)', color: 'var(--color-charcoal)' }}>
