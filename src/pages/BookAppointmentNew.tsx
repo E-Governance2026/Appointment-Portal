@@ -108,6 +108,13 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// 30-minute time slots for the inline slot grid
+const TIME_SLOTS: string[] = []
+for (let h = 9; h < 17; h++) {
+  TIME_SLOTS.push(`${String(h).padStart(2, '0')}:00`)
+  TIME_SLOTS.push(`${String(h).padStart(2, '0')}:30`)
+}
+
 export default function BookAppointmentNew() {
   const navigate = useNavigate()
   const { registerDraftAutosave } = useSessionManager()
@@ -123,6 +130,27 @@ export default function BookAppointmentNew() {
   const [subject, setSubject] = useState('')
   const [description, setDescription] = useState('')
   const [mode, setMode] = useState<'physical' | 'online'>('physical')
+
+  // Custom time range (From → To) toggle for step 3
+  const [customTimeMode, setCustomTimeMode] = useState(false)
+  const [fromTime, setFromTime] = useState('')
+  const [toTime, setToTime]     = useState('')
+
+  function applyTimeRange(f: string, t: string) {
+    if (f && t && f < t) setTime(`${f}-${t}`)
+    else setTime('')
+  }
+  function handleFromChange(val: string) { setFromTime(val); applyTimeRange(val, toTime)   }
+  function handleToChange(val: string)   { setToTime(val);   applyTimeRange(fromTime, val) }
+  function switchToSlotMode()   { setCustomTimeMode(false); setFromTime(''); setToTime(''); setTime('') }
+  function switchToCustomMode() { setCustomTimeMode(true);  setTime('') }
+
+  const timeDurationMins = (() => {
+    if (!fromTime || !toTime || fromTime >= toTime) return 0
+    const [fh, fm] = fromTime.split(':').map(Number)
+    const [th, tm] = toTime.split(':').map(Number)
+    return (th * 60 + tm) - (fh * 60 + fm)
+  })()
 
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
@@ -793,16 +821,119 @@ export default function BookAppointmentNew() {
               {errors.date && <p style={errStyle}>{errors.date}</p>}
             </div>
 
-            <TimeSlotPicker
-              value={time}
-              onChange={val => { setTime(val); setErrors({}) }}
-              label="Preferred time slot"
-              error={errors.time}
-            />
+            {/* Time — toggle between 30-min slots and custom range */}
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                <span style={labelStyle}>Preferred time</span>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button type="button" onClick={switchToSlotMode} style={{
+                    height: '30px', padding: '0 12px', borderRadius: '6px', fontSize: '12px',
+                    fontWeight: 600, fontFamily: 'var(--font-sans)', cursor: 'pointer',
+                    border: '1.5px solid', transition: 'all 0.15s',
+                    borderColor: !customTimeMode ? 'var(--color-forest)' : 'var(--color-sage)',
+                    backgroundColor: !customTimeMode ? 'var(--color-forest)' : 'var(--color-ivory)',
+                    color: !customTimeMode ? '#ffffff' : 'var(--color-text-secondary)',
+                  }}>30-min slots</button>
+                  <button type="button" onClick={switchToCustomMode} style={{
+                    height: '30px', padding: '0 10px', borderRadius: '6px', fontSize: '12px',
+                    fontWeight: 600, fontFamily: 'var(--font-sans)', cursor: 'pointer',
+                    border: '1.5px solid', transition: 'all 0.15s',
+                    display: 'flex', alignItems: 'center', gap: '5px',
+                    borderColor: customTimeMode ? 'var(--color-forest)' : 'var(--color-sage)',
+                    backgroundColor: customTimeMode ? 'var(--color-forest)' : 'var(--color-ivory)',
+                    color: customTimeMode ? '#ffffff' : 'var(--color-text-secondary)',
+                  }}>
+                    <Clock size={13} aria-hidden="true" /> Custom range
+                  </button>
+                </div>
+              </div>
 
-            {(date || time) && (
+              {customTimeMode ? (
+                <div style={{ padding: '14px', backgroundColor: 'var(--color-cream)',
+                  border: '1px solid var(--color-sage)', borderRadius: '8px' }}>
+                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: '13px',
+                    color: 'var(--color-text-secondary)', margin: '0 0 12px 0' }}>
+                    Set a custom start and end time for any duration (e.g. 20 min, 40 min).
+                  </p>
+                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                    <div>
+                      <label htmlFor="book-from" style={{ display: 'block', fontFamily: 'var(--font-sans)',
+                        fontSize: '13px', fontWeight: 500, color: 'var(--color-charcoal)', marginBottom: '4px' }}>From</label>
+                      <input id="book-from" type="time" value={fromTime} min="09:00" max="17:00"
+                        onChange={e => handleFromChange(e.target.value)}
+                        className="input" style={{ width: '140px' }} />
+                    </div>
+                    <span style={{ paddingBottom: '7px', color: 'var(--color-text-secondary)', fontSize: '20px' }}>→</span>
+                    <div>
+                      <label htmlFor="book-to" style={{ display: 'block', fontFamily: 'var(--font-sans)',
+                        fontSize: '13px', fontWeight: 500, color: 'var(--color-charcoal)', marginBottom: '4px' }}>To</label>
+                      <input id="book-to" type="time" value={toTime} min={fromTime || '09:00'} max="17:00"
+                        onChange={e => handleToChange(e.target.value)}
+                        className="input" style={{ width: '140px' }} />
+                    </div>
+                    {timeDurationMins > 0 && (
+                      <div style={{ paddingBottom: '5px' }}>
+                        <span style={{ display: 'inline-block', padding: '4px 14px',
+                          backgroundColor: 'var(--color-forest)', color: '#fff',
+                          borderRadius: '20px', fontFamily: 'var(--font-sans)',
+                          fontSize: '13px', fontWeight: 600 }}>{timeDurationMins} min</span>
+                      </div>
+                    )}
+                  </div>
+                  {fromTime && toTime && fromTime >= toTime && (
+                    <p style={{ fontFamily: 'var(--font-sans)', fontSize: '12px',
+                      color: 'var(--color-danger)', margin: '8px 0 0 0' }}>
+                      End time must be after start time.
+                    </p>
+                  )}
+                  {timeDurationMins > 0 && (
+                    <p style={{ fontFamily: 'var(--font-sans)', fontSize: '12px',
+                      color: 'var(--color-text-secondary)', margin: '10px 0 0 0' }}>
+                      Preferred slot: <strong>{fmtTime(fromTime)}</strong> – <strong>{fmtTime(toTime)}</strong> ({timeDurationMins} min).
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  {!date ? (
+                    <p style={{ fontFamily: 'var(--font-sans)', fontSize: '13px',
+                      color: 'var(--color-text-secondary)', margin: 0 }}>
+                      Select a date first to choose a time slot.
+                    </p>
+                  ) : (
+                    <div role="radiogroup" aria-label="Preferred time slot"
+                      style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+                      {TIME_SLOTS.map(slot => {
+                        const selected = slot === time
+                        return (
+                          <button key={slot} type="button" role="radio" aria-checked={selected}
+                            onClick={() => { setTime(selected ? '' : slot); setErrors({}) }}
+                            style={{
+                              height: '40px', fontFamily: 'var(--font-sans)', fontSize: '12px',
+                              fontWeight: selected ? 700 : 500, borderRadius: '6px',
+                              border: `1.5px solid ${selected ? 'var(--color-forest)' : 'var(--color-sage)'}`,
+                              backgroundColor: selected ? 'var(--color-forest)' : 'var(--color-ivory)',
+                              color: selected ? '#ffffff' : 'var(--color-charcoal)',
+                              cursor: 'pointer', transition: 'all 0.15s',
+                            }}
+                            onMouseEnter={e => { if (!selected) e.currentTarget.style.backgroundColor = 'var(--color-sage)' }}
+                            onMouseLeave={e => { if (!selected) e.currentTarget.style.backgroundColor = 'var(--color-ivory)' }}
+                          >
+                            {fmtTime(slot)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {errors.time && <p style={errStyle}>{errors.time}</p>}
+                </div>
+              )}
+            </div>
+
+            {(date || time || fromTime || toTime) && (
               <button type="button" className="btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }}
-                onClick={() => { setDate(''); setTime(''); setErrors({}) }}>
+                onClick={() => { setDate(''); setTime(''); setFromTime(''); setToTime(''); setCustomTimeMode(false); setErrors({}) }}>
                 Clear and let the authority propose a time
               </button>
             )}
