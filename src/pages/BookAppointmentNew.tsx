@@ -6,7 +6,6 @@ import Button from '../components/ui/Button'
 import { AUTHORITIES, MOCK_REQUESTER, canBook } from '../data/bookingSeeds'
 import { submitAppointment, type BookingDraft } from '../data/bookingApi'
 import AccessDenied from './AccessDenied'
-import TimeSlotPicker from '../components/common/TimeSlotPicker'
 import { useSessionManager } from '../components/session/SessionManager'
 import { api } from '../services/apiClient'
 
@@ -97,10 +96,47 @@ const CATEGORY_AUTHORITIES: Partial<Record<BookingCategory, AuthorityOption[]>> 
 
 function fmtTime(hhmm: string): string {
   if (!hhmm) return ''
+  if (hhmm.includes('-')) {
+    const [a, b] = hhmm.split('-')
+    return `${fmtTime(a)} – ${fmtTime(b)}`
+  }
   const [h, m] = hhmm.split(':').map(Number)
   const suf = h >= 12 ? 'PM' : 'AM'
   const h12 = h % 12 === 0 ? 12 : h % 12
   return `${h12}:${String(m).padStart(2, '0')} ${suf}`
+}
+
+function parseTimeMinutes(raw: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i.exec(raw.trim())
+  if (!m) return null
+  let h = Number(m[1])
+  const min = Number(m[2])
+  const mer = m[3]?.toUpperCase()
+  if (mer === 'PM' && h < 12) h += 12
+  if (mer === 'AM' && h === 12) h = 0
+  if (h < 0 || h > 23 || min < 0 || min > 59) return null
+  return h * 60 + min
+}
+
+function intervalsOverlap(a: string, b: string, defaultDuration = 30): boolean {
+  const toInterval = (val: string): [number, number] | null => {
+    const trimmed = val.trim()
+    if (!trimmed) return null
+    if (trimmed.includes('-')) {
+      const [startStr, endStr] = trimmed.split('-')
+      const s = parseTimeMinutes(startStr ?? '')
+      const e = parseTimeMinutes(endStr ?? '')
+      if (s === null || e === null || e <= s) return null
+      return [s, e]
+    }
+    const s = parseTimeMinutes(trimmed)
+    if (s === null) return null
+    return [s, s + defaultDuration]
+  }
+  const ia = toInterval(a)
+  const ib = toInterval(b)
+  if (!ia || !ib) return false
+  return ia[0] < ib[1] && ib[0] < ia[1]
 }
 
 function todayISO(): string {
@@ -135,15 +171,18 @@ export default function BookAppointmentNew() {
   const [customTimeMode, setCustomTimeMode] = useState(false)
   const [fromTime, setFromTime] = useState('')
   const [toTime, setToTime]     = useState('')
+  const [bookedSlots, setBookedSlots] = useState<string[]>([])
+  const [loadingSlots, setLoadingSlots] = useState(false)
 
   function applyTimeRange(f: string, t: string) {
     if (f && t && f < t) setTime(`${f}-${t}`)
     else setTime('')
+    setErrors({})
   }
   function handleFromChange(val: string) { setFromTime(val); applyTimeRange(val, toTime)   }
   function handleToChange(val: string)   { setToTime(val);   applyTimeRange(fromTime, val) }
-  function switchToSlotMode()   { setCustomTimeMode(false); setFromTime(''); setToTime(''); setTime('') }
-  function switchToCustomMode() { setCustomTimeMode(true);  setTime('') }
+  function switchToSlotMode()   { setCustomTimeMode(false); setFromTime(''); setToTime(''); setTime(''); setErrors({}) }
+  function switchToCustomMode() { setCustomTimeMode(true);  setTime(''); setErrors({}) }
 
   const timeDurationMins = (() => {
     if (!fromTime || !toTime || fromTime >= toTime) return 0
@@ -207,7 +246,15 @@ export default function BookAppointmentNew() {
             setAuthorityKey(d.optionKey)
           }
           if (d.date) setDate(d.date)
-          if (d.time) setTime(d.time)
+          if (d.time) {
+            setTime(d.time)
+            if (d.time.includes('-')) {
+              const [f, t] = d.time.split('-')
+              setCustomTimeMode(true)
+              setFromTime(f ?? '')
+              setToTime(t ?? '')
+            }
+          }
           if (d.subject) setSubject(d.subject)
           if (d.description) setDescription(d.description)
           if (d.mode) setMode(d.mode)
@@ -228,6 +275,38 @@ export default function BookAppointmentNew() {
   const authority = AUTHORITIES.find(a => a.id === selectedAuthority?.authorityId)
   const withLabel = selectedAuthority?.label ?? 'the authority'
 
+  // Fetch already-booked slots for the selected authority + date
+  useEffect(() => {
+    const authorityId = authority?.id
+    if (!date || !authorityId || !import.meta.env.VITE_API_BASE_URL) {
+      setBookedSlots([])
+      return
+    }
+    let cancelled = false
+    setLoadingSlots(true)
+    api.get<{ bookedSlots: string[] }>(
+      `/appointments/slots?authorityId=${encodeURIComponent(authorityId)}&date=${encodeURIComponent(date)}`,
+    )
+      .then(res => {
+        if (cancelled) return
+        const slots = Array.isArray(res?.bookedSlots) ? res.bookedSlots : []
+        setBookedSlots(slots)
+        setTime(prev => (prev && slots.some(b => intervalsOverlap(prev, b)) ? '' : prev))
+      })
+      .catch(() => {
+        if (!cancelled) setBookedSlots([])
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSlots(false)
+      })
+    return () => { cancelled = true }
+  }, [authority?.id, date])
+
+  const customRangeConflict = Boolean(
+    customTimeMode && fromTime && toTime && fromTime < toTime &&
+    bookedSlots.some(b => intervalsOverlap(`${fromTime}-${toTime}`, b)),
+  )
+
   function validate(current: number): boolean {
     const e: Record<string, string> = {}
     if (current === 1) {
@@ -243,6 +322,11 @@ export default function BookAppointmentNew() {
     if (current === 3) {
       if (date && !time) e.time = 'Select a time, or clear the date to let the authority propose one.'
       if (time && !date) e.date = 'Select a date, or clear the time to let the authority propose one.'
+      if (customRangeConflict) {
+        e.time = 'Selected time overlaps an already booked slot. Choose another time.'
+      } else if (time && bookedSlots.some(b => intervalsOverlap(time, b))) {
+        e.time = 'This time slot is already booked. Choose another slot.'
+      }
     }
     if (current === 4) {
       if (!subject.trim()) e.subject = 'Enter a short subject.'
@@ -887,12 +971,25 @@ export default function BookAppointmentNew() {
                       End time must be after start time.
                     </p>
                   )}
-                  {timeDurationMins > 0 && (
+                  {customRangeConflict && (
+                    <p role="alert" style={{ fontFamily: 'var(--font-sans)', fontSize: '12px',
+                      color: 'var(--color-danger)', margin: '8px 0 0 0', fontWeight: 500 }}>
+                      This time overlaps an already booked slot for {withLabel}. Please choose another time.
+                    </p>
+                  )}
+                  {date && bookedSlots.length > 0 && (
+                    <p style={{ fontFamily: 'var(--font-sans)', fontSize: '12px',
+                      color: '#a04040', margin: '8px 0 0 0' }}>
+                      Already booked on this date: {bookedSlots.map(s => fmtTime(s)).join(', ')}
+                    </p>
+                  )}
+                  {timeDurationMins > 0 && !customRangeConflict && (
                     <p style={{ fontFamily: 'var(--font-sans)', fontSize: '12px',
                       color: 'var(--color-text-secondary)', margin: '10px 0 0 0' }}>
                       Preferred slot: <strong>{fmtTime(fromTime)}</strong> – <strong>{fmtTime(toTime)}</strong> ({timeDurationMins} min).
                     </p>
                   )}
+                  {errors.time && <p style={errStyle}>{errors.time}</p>}
                 </div>
               ) : (
                 <div>
@@ -901,30 +998,61 @@ export default function BookAppointmentNew() {
                       color: 'var(--color-text-secondary)', margin: 0 }}>
                       Select a date first to choose a time slot.
                     </p>
+                  ) : loadingSlots ? (
+                    <p style={{ fontFamily: 'var(--font-sans)', fontSize: '13px',
+                      color: 'var(--color-text-secondary)', margin: 0 }}>
+                      Checking availability…
+                    </p>
                   ) : (
-                    <div role="radiogroup" aria-label="Preferred time slot"
-                      style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-                      {TIME_SLOTS.map(slot => {
-                        const selected = slot === time
-                        return (
-                          <button key={slot} type="button" role="radio" aria-checked={selected}
-                            onClick={() => { setTime(selected ? '' : slot); setErrors({}) }}
-                            style={{
-                              height: '40px', fontFamily: 'var(--font-sans)', fontSize: '12px',
-                              fontWeight: selected ? 700 : 500, borderRadius: '6px',
-                              border: `1.5px solid ${selected ? 'var(--color-forest)' : 'var(--color-sage)'}`,
-                              backgroundColor: selected ? 'var(--color-forest)' : 'var(--color-ivory)',
-                              color: selected ? '#ffffff' : 'var(--color-charcoal)',
-                              cursor: 'pointer', transition: 'all 0.15s',
-                            }}
-                            onMouseEnter={e => { if (!selected) e.currentTarget.style.backgroundColor = 'var(--color-sage)' }}
-                            onMouseLeave={e => { if (!selected) e.currentTarget.style.backgroundColor = 'var(--color-ivory)' }}
-                          >
-                            {fmtTime(slot)}
-                          </button>
-                        )
-                      })}
-                    </div>
+                    <>
+                      <div role="radiogroup" aria-label="Preferred time slot"
+                        style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+                        {TIME_SLOTS.map(slot => {
+                          const booked = bookedSlots.some(b => intervalsOverlap(slot, b))
+                          const selected = slot === time && !booked
+                          return (
+                            <button key={slot} type="button" role="radio" aria-checked={selected}
+                              disabled={booked}
+                              title={booked ? 'Already booked' : undefined}
+                              onClick={() => { if (!booked) { setTime(selected ? '' : slot); setErrors({}) } }}
+                              style={{
+                                height: '44px', display: 'flex', flexDirection: 'column',
+                                alignItems: 'center', justifyContent: 'center', gap: '1px',
+                                fontFamily: 'var(--font-sans)', fontSize: '12px',
+                                fontWeight: selected ? 700 : 500, borderRadius: '6px',
+                                border: `1.5px solid ${selected ? 'var(--color-forest)' : booked ? '#f5c6c4' : 'var(--color-sage)'}`,
+                                backgroundColor: selected ? 'var(--color-forest)' : booked ? '#fce8e6' : 'var(--color-ivory)',
+                                color: selected ? '#ffffff' : booked ? '#a04040' : 'var(--color-charcoal)',
+                                cursor: booked ? 'not-allowed' : 'pointer',
+                                opacity: booked ? 0.78 : 1,
+                                transition: 'all 0.15s',
+                              }}
+                              onMouseEnter={e => { if (!booked && !selected) e.currentTarget.style.backgroundColor = 'var(--color-sage)' }}
+                              onMouseLeave={e => { if (!booked && !selected) e.currentTarget.style.backgroundColor = booked ? '#fce8e6' : 'var(--color-ivory)' }}
+                            >
+                              <span>{fmtTime(slot)}</span>
+                              {booked && <span style={{ fontSize: '10px', fontWeight: 600, lineHeight: 1 }}>Booked</span>}
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '16px', marginTop: '10px', flexWrap: 'wrap' }}>
+                        {[
+                          { color: 'var(--color-forest)',  bg: 'var(--color-forest)', label: 'Selected'       },
+                          { color: 'var(--color-charcoal)', bg: 'var(--color-ivory)',  label: 'Available'      },
+                          { color: '#a04040',               bg: '#fce8e6',             label: 'Already booked' },
+                        ].map(item => (
+                          <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ width: '10px', height: '10px', borderRadius: '2px',
+                              backgroundColor: item.bg, border: `1px solid ${item.color}`,
+                              display: 'inline-block', flexShrink: 0 }} />
+                            <span style={{ fontFamily: 'var(--font-sans)', fontSize: '11px',
+                              color: 'var(--color-text-secondary)' }}>{item.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
                   )}
                   {errors.time && <p style={errStyle}>{errors.time}</p>}
                 </div>

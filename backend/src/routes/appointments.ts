@@ -337,6 +337,39 @@ export function resolveAuthority(bookWith: string) {
   return authority ?? null
 }
 
+function parseTimeMinutes(raw: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i.exec(raw.trim())
+  if (!m) return null
+  let h = Number(m[1])
+  const min = Number(m[2])
+  const mer = m[3]?.toUpperCase()
+  if (mer === 'PM' && h < 12) h += 12
+  if (mer === 'AM' && h === 12) h = 0
+  if (h < 0 || h > 23 || min < 0 || min > 59) return null
+  return h * 60 + min
+}
+
+export function intervalsOverlap(a: string, b: string, defaultDuration = 30): boolean {
+  const toInterval = (val: string): [number, number] | null => {
+    const trimmed = val.trim()
+    if (!trimmed) return null
+    if (trimmed.includes('-')) {
+      const [startStr, endStr] = trimmed.split('-')
+      const s = parseTimeMinutes(startStr ?? '')
+      const e = parseTimeMinutes(endStr ?? '')
+      if (s === null || e === null || e <= s) return null
+      return [s, e]
+    }
+    const s = parseTimeMinutes(trimmed)
+    if (s === null) return null
+    return [s, s + defaultDuration]
+  }
+  const ia = toInterval(a)
+  const ib = toInterval(b)
+  if (!ia || !ib) return false
+  return ia[0] < ib[1] && ib[0] < ia[1]
+}
+
 function nextAppointmentId(): string {
   const n = Math.floor(1000 + Math.random() * 9000)
   return `APT-2026-${n}`
@@ -377,6 +410,24 @@ appointmentsRouter.post(
       const derivedTypeId = authority.typeIds[0] ?? null
       const supabase = getSupabase()
       const now = new Date().toISOString()
+
+      // Prevent double-booking an already taken slot/range for this authority & date
+      if (date.length > 0 && time.length > 0) {
+        const { data: existingRows, error: slotErr } = await supabase
+          .from('appointments')
+          .select('time')
+          .eq('authority_id', authority.id)
+          .eq('date', date)
+          .not('status', 'in', '(cancelled,rejected,not-reported)')
+          .not('time', 'is', null)
+        if (slotErr) throw new HttpError('internal_error', slotErr.message)
+        const clash = (existingRows ?? []).some(r =>
+          typeof r.time === 'string' && intervalsOverlap(time, r.time),
+        )
+        if (clash) {
+          throw new HttpError('conflict', 'This time slot is already booked for the selected authority. Choose another time.')
+        }
+      }
       const initials = actor.name
         .split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]?.toUpperCase() ?? '').join('')
 

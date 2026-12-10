@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { canTransition } from '../domain/statusMachine.js'
 import { hasPermission } from '../domain/permissions.js'
+import { intervalsOverlap } from '../routes/appointments.js'
 
 // The B12 workflow endpoints validate bodies with small inline zod schemas and
 // rely on the status machine + permission map. These tests cover the transition
@@ -63,5 +64,20 @@ describe('workflow2 — permissions', () => {
     expect(hasPermission('coordinator_authority', 'appointment.cancel')).toBe(true)
     expect(hasPermission('admin_dispatcher', 'appointment.cancel')).toBe(true)
     expect(hasPermission('requester', 'appointment.cancel')).toBe(false)
+  })
+})
+
+describe('slot conflict detection (intervalsOverlap)', () => {
+  it('detects exact slot clashes and adjacent non-overlapping slots', () => {
+    expect(intervalsOverlap('10:00', '10:00')).toBe(true)
+    expect(intervalsOverlap('10:00', '10:30')).toBe(false)
+    expect(intervalsOverlap('09:30', '10:00')).toBe(false)
+  })
+
+  it('detects overlap between 30-min slots and custom From->To ranges', () => {
+    expect(intervalsOverlap('10:00', '09:45-10:15')).toBe(true)
+    expect(intervalsOverlap('10:00', '09:30-10:30')).toBe(true)
+    expect(intervalsOverlap('10:30', '10:00-10:30')).toBe(false)
+    expect(intervalsOverlap('10:15-10:45', '10:30-11:00')).toBe(true)
   })
 })

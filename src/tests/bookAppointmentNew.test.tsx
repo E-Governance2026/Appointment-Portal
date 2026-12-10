@@ -200,4 +200,47 @@ describe('BookAppointmentNew — 4-step booking flow', () => {
     expect(screen.getAllByText(/Appointment with/i).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/Shivendra sir/i)).toBeInTheDocument()
   })
+
+  it('disables already booked slots with Booked label and blocks overlapping custom ranges', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:4000')
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url.startsWith('/appointments/slots')) {
+        return { bookedSlots: ['10:00', '14:00-15:00'] }
+      }
+      return { draft: null }
+    })
+
+    try {
+      render(
+        <MemoryRouter>
+          <BookAppointmentNew />
+        </MemoryRouter>
+      )
+
+      fireEvent.click(screen.getByText('Management Office').closest('button')!)
+      fireEvent.click(screen.getByRole('button', { name: /Next/i }))
+      fireEvent.click(screen.getByText('Dr. Parul Patel').closest('button')!)
+      fireEvent.click(screen.getByRole('button', { name: /Next/i }))
+
+      const dateInput = document.querySelector('#date') as HTMLInputElement
+      fireEvent.change(dateInput, { target: { value: '2026-12-11' } })
+
+      await waitFor(() => {
+        const slot10 = screen.getByRole('radio', { name: /10:00 AM/i })
+        expect(slot10).toBeDisabled()
+        expect(slot10).toHaveTextContent('Booked')
+      })
+
+      // Custom range overlapping 14:00-15:00 must show conflict and block Next
+      fireEvent.click(screen.getByRole('button', { name: /Custom range/i }))
+      fireEvent.change(screen.getByLabelText(/^From$/i), { target: { value: '14:15' } })
+      fireEvent.change(screen.getByLabelText(/^To$/i), { target: { value: '14:45' } })
+
+      expect(screen.getByText(/overlaps an already booked slot/i)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /Next/i }))
+      expect(screen.getByText(/Step 3 of 4: Date and time/i)).toBeInTheDocument()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })
