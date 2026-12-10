@@ -1,6 +1,6 @@
 import { useState, useId } from 'react'
 import { createPortal } from 'react-dom'
-import { Loader2, X } from 'lucide-react'
+import { Clock, Loader2, X } from 'lucide-react'
 import TimeSlotPicker from '../common/TimeSlotPicker'
 
 interface RescheduleDialogProps {
@@ -46,8 +46,39 @@ export default function RescheduleDialog({
   const [meetingUrl, setMeetingUrl] = useState(currentMeetingUrl || '')
   const [touched, setTouched] = useState(false)
 
+  // Custom range mode — toggle between 30-min slots and From→To picker
+  const initRange = currentTime.includes('-') && currentTime.length > 5
+  const [customMode, setCustomMode] = useState(initRange)
+  const [fromTime,   setFromTime]   = useState(initRange ? currentTime.split('-')[0] : '')
+  const [toTime,     setToTime]     = useState(initRange ? currentTime.split('-')[1] : '')
+
+  function applyRange(f: string, t: string) {
+    if (f && t && f < t) setTime(`${f}-${t}`)
+    else setTime('')
+  }
+  function handleFromChange(val: string) { setFromTime(val); applyRange(val, toTime)   }
+  function handleToChange(val: string)   { setToTime(val);   applyRange(fromTime, val) }
+
+  function switchToSlot()   { setCustomMode(false); setFromTime(''); setToTime(''); setTime('') }
+  function switchToCustom() { setCustomMode(true);  setTime('') }
+
+  function fmt(hhmm: string) {
+    if (!hhmm) return ''
+    const [h, m] = hhmm.split(':').map(Number)
+    const suf = h >= 12 ? 'PM' : 'AM'
+    const h12 = h % 12 === 0 ? 12 : h % 12
+    return `${h12}:${String(m).padStart(2, '0')} ${suf}`
+  }
+
+  const durationMins = (() => {
+    if (!fromTime || !toTime || fromTime >= toTime) return 0
+    const [fh, fm] = fromTime.split(':').map(Number)
+    const [th, tm] = toTime.split(':').map(Number)
+    return (th * 60 + tm) - (fh * 60 + fm)
+  })()
+
   const missing = !date || !time
-  const error = touched && missing ? 'A date and time slot are both required.' : ''
+  const error = touched && missing ? 'A date and time are both required.' : ''
 
   function handleConfirm() {
     setTouched(true)
@@ -232,18 +263,89 @@ export default function RescheduleDialog({
             )}
           </div>
 
-          {/* TimeSlotPicker */}
-          <TimeSlotPicker
-            compact
-            value={time}
-            onChange={val => {
-              setTime(val)
-              if (touched) setTouched(true)
-            }}
-            label="Time slot (30 mins)"
-            required
-            error={touched && !time ? 'Please select a time slot.' : undefined}
-          />
+          {/* Time — toggle between 30-min slots and custom range */}
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+              <span style={{ fontFamily: 'var(--font-sans)', fontWeight: 500,
+                fontSize: '14px', color: 'var(--color-charcoal)' }}>
+                Time<span style={{ color: 'var(--color-danger)' }}> *</span>
+              </span>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <button type="button" onClick={switchToSlot} style={{
+                  height: '28px', padding: '0 10px', borderRadius: '6px',
+                  fontSize: '11px', fontWeight: 600, fontFamily: 'var(--font-sans)',
+                  cursor: 'pointer', border: '1.5px solid', transition: 'all 0.15s',
+                  borderColor: !customMode ? 'var(--color-forest)' : 'var(--color-sage)',
+                  backgroundColor: !customMode ? 'var(--color-forest)' : 'var(--color-ivory)',
+                  color: !customMode ? '#ffffff' : 'var(--color-text-secondary)',
+                }}>30-min slots</button>
+                <button type="button" onClick={switchToCustom} style={{
+                  height: '28px', padding: '0 8px', borderRadius: '6px',
+                  fontSize: '11px', fontWeight: 600, fontFamily: 'var(--font-sans)',
+                  cursor: 'pointer', border: '1.5px solid', transition: 'all 0.15s',
+                  display: 'flex', alignItems: 'center', gap: '4px',
+                  borderColor: customMode ? 'var(--color-forest)' : 'var(--color-sage)',
+                  backgroundColor: customMode ? 'var(--color-forest)' : 'var(--color-ivory)',
+                  color: customMode ? '#ffffff' : 'var(--color-text-secondary)',
+                }}>
+                  <Clock size={11} aria-hidden="true" /> Custom range
+                </button>
+              </div>
+            </div>
+
+            {customMode ? (
+              <div style={{ padding: '12px', backgroundColor: 'var(--color-cream)',
+                border: '1px solid var(--color-sage)', borderRadius: '8px' }}>
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                  <div>
+                    <label htmlFor="rs-from" style={{ display: 'block', fontFamily: 'var(--font-sans)',
+                      fontSize: '12px', fontWeight: 500, color: 'var(--color-charcoal)', marginBottom: '3px' }}>From</label>
+                    <input id="rs-from" type="time" value={fromTime} min="09:00" max="17:00"
+                      onChange={e => handleFromChange(e.target.value)}
+                      className="input" style={{ width: '130px' }} />
+                  </div>
+                  <span style={{ paddingBottom: '7px', color: 'var(--color-text-secondary)', fontSize: '18px' }}>→</span>
+                  <div>
+                    <label htmlFor="rs-to" style={{ display: 'block', fontFamily: 'var(--font-sans)',
+                      fontSize: '12px', fontWeight: 500, color: 'var(--color-charcoal)', marginBottom: '3px' }}>To</label>
+                    <input id="rs-to" type="time" value={toTime} min={fromTime || '09:00'} max="17:00"
+                      onChange={e => handleToChange(e.target.value)}
+                      className="input" style={{ width: '130px' }} />
+                  </div>
+                  {durationMins > 0 && (
+                    <div style={{ paddingBottom: '5px' }}>
+                      <span style={{ display: 'inline-block', padding: '3px 10px',
+                        backgroundColor: 'var(--color-forest)', color: '#fff',
+                        borderRadius: '20px', fontFamily: 'var(--font-sans)',
+                        fontSize: '12px', fontWeight: 600 }}>{durationMins} min</span>
+                    </div>
+                  )}
+                </div>
+                {fromTime && toTime && fromTime >= toTime && (
+                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: '12px',
+                    color: 'var(--color-danger)', margin: '8px 0 0 0' }}>
+                    End time must be after start time.
+                  </p>
+                )}
+                {durationMins > 0 && (
+                  <p style={{ fontFamily: 'var(--font-sans)', fontSize: '12px',
+                    color: 'var(--color-text-secondary)', margin: '8px 0 0 0' }}>
+                    Slot: <strong>{fmt(fromTime)}</strong> – <strong>{fmt(toTime)}</strong> ({durationMins} min)
+                  </p>
+                )}
+              </div>
+            ) : (
+              <TimeSlotPicker
+                compact
+                value={time}
+                onChange={val => { setTime(val); if (touched) setTouched(true) }}
+                label=""
+                required
+                error={touched && !time ? 'Please select a time slot.' : undefined}
+              />
+            )}
+          </div>
 
           {/* Google Meet link for online consultations */}
           {mode === 'online' && (
