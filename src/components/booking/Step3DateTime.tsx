@@ -52,9 +52,9 @@ export default function Step3DateTime() {
 
   const authorityLabel = useBookingStore(s => {
     const opts: { authorityId: string; label: string }[] = [
-      { authorityId: 'auth-vm',    label: 'the department'          },
-      { authorityId: 'auth-ss',    label: 'Shivendra sir'           },
-      { authorityId: 'auth-ap',    label: 'Jaimeel sir'             },
+      { authorityId: 'auth-vm',    label: 'the department'              },
+      { authorityId: 'auth-ss',    label: 'Ms. Shivendra Singh Chauhan' },
+      { authorityId: 'auth-ap',    label: 'Ms. Jaimeel Shah'            },
       { authorityId: 'auth-pres',  label: 'Dr. Devanshu Patel'      },
       { authorityId: 'auth-vp-pp', label: 'Dr. Parul Patel'         },
       { authorityId: 'auth-vp-kp', label: 'Dr. Komal Patel'         },

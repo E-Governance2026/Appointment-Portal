@@ -443,7 +443,7 @@ describe('Authorization & Auditing Hardening Suite', () => {
         purpose_label: '',
         department: 'Academic Affairs',
         authority_id: 'auth-ss',
-        authority_name: 'Shivendra sir',
+        authority_name: 'Ms. Shivendra Singh Chauhan',
         date: '2026-10-14',
         time: '10:00',
         subject: 'Meeting Subject',

@@ -15,7 +15,7 @@ function row(overrides: Partial<AppointmentRow> = {}): AppointmentRow {
     purpose_label: '',
     department: 'Academic Affairs',
     authority_id: 'auth-ss',
-    authority_name: 'Shivendra sir',
+    authority_name: 'Ms. Shivendra Singh Chauhan',
     date: null,
     time: null,
     subject: 'Project supervision request',
@@ -43,7 +43,7 @@ describe('appointments — row mapper', () => {
     const dto = toAppointmentDto(row())
     expect(dto.id).toBe('APT-2026-3001')
     expect(dto.requesterInitials).toBe('RM')
-    expect(dto.authorityName).toBe('Shivendra sir')
+    expect(dto.authorityName).toBe('Ms. Shivendra Singh Chauhan')
     expect(dto.assignedStage).toBe('Authority review')
     expect(dto.assignedRole).toBe('coordinator_authority')
     expect(dto.assignedToId).toBe('auth-ss')
@@ -87,9 +87,9 @@ describe('appointments — resolveAuthority', () => {
     expect(a?.id).toBe('auth-vm')
   })
 
-  it('resolves Shivendra sir and Jaimeel sir', () => {
-    expect(resolveAuthority('auth-ss')?.name).toBe('Shivendra sir')
-    expect(resolveAuthority('auth-ap')?.name).toBe('Jaimeel sir')
+  it('resolves Ms. Shivendra Singh Chauhan and Ms. Jaimeel Shah', () => {
+    expect(resolveAuthority('auth-ss')?.name).toBe('Ms. Shivendra Singh Chauhan')
+    expect(resolveAuthority('auth-ap')?.name).toBe('Ms. Jaimeel Shah')
   })
 
   it('derives a type from the chosen authority (first handled type)', () => {
