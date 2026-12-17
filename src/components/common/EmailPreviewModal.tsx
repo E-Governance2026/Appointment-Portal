@@ -216,7 +216,7 @@ export default function EmailPreviewModal({ email, onClose }: EmailPreviewModalP
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: '#64748B' }}>Consultation Method:</span>
               <span style={{ fontWeight: 600, color: email.mode === 'online' ? '#166534' : '#0F172A' }}>
-                {email.mode === 'online' ? '🎥 Online Video (Google Meet)' : '🏛️ Physical (Campus Office)'}
+                {email.mode === 'online' ? '🎥 Online Video (Google Meet)' : '🏛️ In-Person (Campus Office)'}
               </span>
             </div>
           </div>

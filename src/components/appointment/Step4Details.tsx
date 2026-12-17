@@ -29,7 +29,7 @@ export default function Step4Details({ data, onChange, errors }: Step4Props) {
   }
 
   const MEETING_MODES = [
-    { id: 'physical', label: 'Physical',  icon: <MapPin size={14} />,    desc: 'In-person meeting'   },
+    { id: 'physical', label: 'In-Person', icon: <MapPin size={14} />,    desc: 'In-person meeting'   },
     { id: 'online',   label: 'Online',    icon: <Monitor size={14} />,   desc: 'Video / Online call' },
     { id: 'phone',    label: 'Phone',     icon: <Phone size={14} />,     desc: 'Phone call'          },
   ] as const

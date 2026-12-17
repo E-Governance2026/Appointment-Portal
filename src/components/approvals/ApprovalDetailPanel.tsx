@@ -11,6 +11,7 @@ import { googleCalendarUrl } from '../../utils/calendar'
 import { safeHref } from '../../utils/safeUrl'
 import GoogleMeetCard from '../common/GoogleMeetCard'
 import { getAppointmentMeetLink } from '../../utils/googleMeet'
+import { formatMeetingMode } from '../../utils/format'
 import {
   useApproval, useAppointmentTimeline, useApprove, useReject, useRequestInfo,
   useConfirm, useAddRemark, useProposeReschedule, useRespondReschedule,
@@ -157,7 +158,7 @@ export default function ApprovalDetailPanel({ id, onClose }: ApprovalDetailPanel
         ) : (
           <Row label="Schedule" value="To be set by the authority at approval" />
         )}
-        <Row label="Mode"        value={rec.mode.charAt(0).toUpperCase() + rec.mode.slice(1)} />
+        <Row label="Mode"        value={formatMeetingMode(rec.mode)} />
         {rec.mode === 'physical' && <Row label="Location" value={rec.locationLabel} />}
         <Row label="Documents"   value={rec.documentsCount > 0 ? `${rec.documentsCount} attached` : 'None'} />
         {rec.description && <Row label="Description" value={rec.description} />}

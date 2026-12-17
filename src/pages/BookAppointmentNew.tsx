@@ -1099,7 +1099,7 @@ export default function BookAppointmentNew() {
                 onChange={e => setMode(e.target.value as 'physical' | 'online')}
                 style={{ width: '100%', cursor: 'pointer', backgroundColor: 'var(--color-ivory)' }}
               >
-                <option value="physical">Offline (In-Person)</option>
+                <option value="physical">In-Person</option>
                 <option value="online">Online</option>
               </select>
               <p style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '6px 0 0 0' }}>
@@ -1113,7 +1113,7 @@ export default function BookAppointmentNew() {
             <div style={{ padding: '12px 14px', backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-sage)', borderRadius: 'var(--radius-md)' }}>
               <p style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-text-secondary)', margin: '0 0 6px 0' }}>Summary</p>
               <p style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-sm)', color: 'var(--color-charcoal)', margin: 0, lineHeight: 1.6 }}>
-                Appointment with <strong>{withLabel}</strong> ({mode === 'online' ? 'Online' : 'Offline / In-Person'}).{' '}
+                Appointment with <strong>{withLabel}</strong> ({mode === 'online' ? 'Online' : 'In-Person'}).{' '}
                 {date && time ? <>Preferred {new Date(date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })} at {fmtTime(time)}.</> : 'Time to be proposed by the authority.'}
               </p>
             </div>

@@ -3,6 +3,7 @@ import StatusChip from '../common/StatusChip'
 import type { ApprovalRecord } from '../../data/approvalData'
 import type { Availability } from '../../data/availabilityData'
 import { isWorkingDay } from '../../data/availabilityData'
+import { formatMeetingMode } from '../../utils/format'
 
 interface DayScheduleProps {
   date:         string                // ISO yyyy-mm-dd
@@ -113,7 +114,7 @@ export default function DaySchedule({
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', marginTop: '6px' }}>
                       <span style={meta}><User size={12} aria-hidden="true" /> {a.requester}</span>
                       <span style={meta}><Building2 size={12} aria-hidden="true" /> {a.authorityName}</span>
-                      <span style={meta}><ModeIcon mode={a.mode} /> {a.mode.charAt(0).toUpperCase() + a.mode.slice(1)}</span>
+                      <span style={meta}><ModeIcon mode={a.mode} /> {formatMeetingMode(a.mode)}</span>
                     </div>
                   </div>
                 </div>

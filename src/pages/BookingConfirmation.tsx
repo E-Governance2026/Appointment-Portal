@@ -4,6 +4,7 @@ import { CheckCircle2, RefreshCw } from 'lucide-react'
 import { fetchSubmittedAppointment } from '../data/bookingApi'
 import { useBookingStore } from '../store/bookingStore'
 import StatusChip from '../components/common/StatusChip'
+import { formatMeetingMode } from '../utils/format'
 
 // ─── Row helper ───────────────────────────────────────────────────────────────
 function Row({ label, value }: { label: string; value: string }) {
@@ -145,7 +146,7 @@ export default function BookingConfirmation() {
         ) : (
           <Row label="Schedule" value="To be proposed by the authority" />
         )}
-        <Row label="Meeting mode"   value={record.mode.charAt(0).toUpperCase() + record.mode.slice(1)} />
+        <Row label="Meeting mode"   value={formatMeetingMode(record.mode)} />
         {record.mode === 'physical' && <Row label="Location" value={record.locationLabel} />}
         <Row label="Subject"        value={record.subject}       />
 

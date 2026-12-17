@@ -41,3 +41,10 @@ export function formatTime(hhmm: string, timeFormat: TimeFormat): string {
   const h12 = h % 12 === 0 ? 12 : h % 12
   return `${h12}:${pad(min)} ${suffix}`
 }
+
+/** Format an appointment meeting mode ('physical' | 'online' | 'phone') for display. */
+export function formatMeetingMode(mode: string): string {
+  if (!mode) return ''
+  if (mode === 'physical') return 'In-Person'
+  return mode.charAt(0).toUpperCase() + mode.slice(1)
+}

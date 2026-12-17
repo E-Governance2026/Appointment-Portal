@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Pencil } from 'lucide-react'
 import { APPOINTMENT_TYPES, PURPOSES, AUTHORITIES, LOCATIONS, MOCK_REQUESTER } from '../../data/bookingSeeds'
 import { useBookingStore } from '../../store/bookingStore'
+import { formatMeetingMode } from '../../utils/format'
 
 // ─── Review section ───────────────────────────────────────────────────────────
 function ReviewSection({
@@ -170,7 +171,7 @@ export default function Step6Review() {
       <ReviewSection title="Details" step={4} onEdit={goToStep}>
         <ReviewRow label="Subject"             value={subject}             />
         <ReviewRow label="Description"         value={description}        />
-        <ReviewRow label="Meeting mode"        value={mode.charAt(0).toUpperCase() + mode.slice(1)} />
+        <ReviewRow label="Meeting mode"        value={formatMeetingMode(mode)} />
         {mode === 'physical' && <ReviewRow label="Location" value={location?.label ?? ''} />}
         {participantCount != null && <ReviewRow label="Participants" value={String(participantCount)} />}
         {supportingReference && <ReviewRow label="Reference" value={supportingReference} />}

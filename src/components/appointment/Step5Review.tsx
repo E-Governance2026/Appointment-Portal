@@ -1,5 +1,6 @@
 import { Pencil, FileText, Calendar, Clock, User, Building2, Monitor, MapPin, Phone } from 'lucide-react'
 import { type AppointmentFormData } from '../../types/appointment'
+import { formatMeetingMode } from '../../utils/format'
 
 interface Step5Props {
   data: AppointmentFormData
@@ -122,7 +123,7 @@ export default function Step5Review({ data, onChange, onEditStep }: Step5Props) 
             <Row label="Purpose"      value={data.purpose}                          />
             <Row
               label="Meeting Mode"
-              value={`${data.meetingMode.charAt(0).toUpperCase() + data.meetingMode.slice(1)}`}
+              value={formatMeetingMode(data.meetingMode)}
               icon={modeIcon}
             />
             {data.meetingMode === 'physical' && (

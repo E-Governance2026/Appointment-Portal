@@ -6,7 +6,7 @@ import { PURPOSES } from '../../data/bookingSeeds'
 import { useBookingStore } from '../../store/bookingStore'
 
 const MODES = [
-  { value: 'physical', label: 'Physical', desc: 'In-person meeting at a university location' },
+  { value: 'physical', label: 'In-Person', desc: 'In-person meeting at a university location' },
   { value: 'online',   label: 'Online',   desc: 'Video or online call'                      },
   { value: 'phone',    label: 'Phone',    desc: 'Phone call'                                },
 ] as const
