@@ -25,7 +25,7 @@ function appt(overrides: Partial<AppointmentDto> = {}): AppointmentDto {
     purposeLabel: '',
     department: 'Academic Affairs',
     authorityId: 'auth-ss',
-    authorityName: 'Ms. Shivendra Singh Chauhan',
+    authorityName: 'Mr. Shivendra Singh Chauhan',
     date: '2026-10-14',
     time: '10:00',
     subject: 's',
@@ -93,7 +93,7 @@ describe('report — computeReport', () => {
   it('groups by department / authority / type, highest first', () => {
     const r = computeReport(rows, [], WIDE)
     expect(r.byDepartment[0]).toMatchObject({ label: 'Academic Affairs', count: 2 })
-    expect(r.byAuthority[0]).toMatchObject({ label: 'Ms. Shivendra Singh Chauhan', count: 2 })
+    expect(r.byAuthority[0]).toMatchObject({ label: 'Mr. Shivendra Singh Chauhan', count: 2 })
     expect(r.byType[0]).toMatchObject({ label: 'Academic', count: 2 })
   })
 

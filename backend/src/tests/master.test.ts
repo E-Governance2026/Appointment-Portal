@@ -16,7 +16,7 @@ describe('master — mappers', () => {
   })
 
   it('assembles authority typeIds from the join rows', () => {
-    const row: AuthorityRow = { id: 'auth-ss', name: 'Ms. Shivendra Singh Chauhan', designation: 'x', department: 'Academic Affairs', active: true }
+    const row: AuthorityRow = { id: 'auth-ss', name: 'Mr. Shivendra Singh Chauhan', designation: 'x', department: 'Academic Affairs', active: true }
     const dto = toAuthorityDto(row, ['academic', 'research'])
     expect(dto.typeIds).toEqual(['academic', 'research'])
   })

@@ -106,7 +106,7 @@ describe('BookAppointmentNew — 4-step booking flow', () => {
     expect(screen.getByText(/Select who the appointment is with/i)).toBeInTheDocument()
   })
 
-  it('shows Ms. Shivendra Singh Chauhan and Ms. Jaimeel Shah in Step 2 when E-Governance Cell is selected', async () => {
+  it('shows Mr. Shivendra Singh Chauhan and Dr. Jaimeel Manojbhai Shah in Step 2 when E-Governance Cell is selected', async () => {
     render(
       <MemoryRouter>
         <BookAppointmentNew />
@@ -122,8 +122,8 @@ describe('BookAppointmentNew — 4-step booking flow', () => {
 
     // Step 2
     expect(screen.getByText(/Step 2 of 4: Authority/i)).toBeInTheDocument()
-    expect(screen.getByText('Ms. Shivendra Singh Chauhan')).toBeInTheDocument()
-    expect(screen.getByText('Ms. Jaimeel Shah')).toBeInTheDocument()
+    expect(screen.getByText('Mr. Shivendra Singh Chauhan')).toBeInTheDocument()
+    expect(screen.getByText('Dr. Jaimeel Manojbhai Shah')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: /Authority view layout/i })).not.toBeInTheDocument()
   })
 
@@ -171,11 +171,11 @@ describe('BookAppointmentNew — 4-step booking flow', () => {
     fireEvent.click(switchBtn)
 
     // Now authorities should appear
-    expect(screen.getByText('Ms. Shivendra Singh Chauhan')).toBeInTheDocument()
-    expect(screen.getByText('Ms. Jaimeel Shah')).toBeInTheDocument()
+    expect(screen.getByText('Mr. Shivendra Singh Chauhan')).toBeInTheDocument()
+    expect(screen.getByText('Dr. Jaimeel Manojbhai Shah')).toBeInTheDocument()
   })
 
-  it('progresses through all 4 steps to Reason and displays summary with Ms. Shivendra Singh Chauhan', async () => {
+  it('progresses through all 4 steps to Reason and displays summary with Mr. Shivendra Singh Chauhan', async () => {
     render(
       <MemoryRouter>
         <BookAppointmentNew />
@@ -186,19 +186,19 @@ describe('BookAppointmentNew — 4-step booking flow', () => {
     fireEvent.click(screen.getByText('E-Governance Cell').closest('button')!)
     fireEvent.click(screen.getByRole('button', { name: /Next/i }))
 
-    // Step 2: Select Ms. Shivendra Singh Chauhan
-    fireEvent.click(screen.getByText('Ms. Shivendra Singh Chauhan').closest('button')!)
+    // Step 2: Select Mr. Shivendra Singh Chauhan
+    fireEvent.click(screen.getByText('Mr. Shivendra Singh Chauhan').closest('button')!)
     fireEvent.click(screen.getByRole('button', { name: /Next/i }))
 
     // Step 3: Date and time
     expect(screen.getByText(/Step 3 of 4: Date and time/i)).toBeInTheDocument()
-    expect(screen.getByText(/Ms\. Shivendra Singh Chauhan will propose a time/i)).toBeInTheDocument()
+    expect(screen.getByText(/Mr\. Shivendra Singh Chauhan will propose a time/i)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Next/i }))
 
     // Step 4: Reason
     expect(screen.getByText(/Step 4 of 4: Reason/i)).toBeInTheDocument()
     expect(screen.getAllByText(/Appointment with/i).length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText(/Ms\. Shivendra Singh Chauhan/i)).toBeInTheDocument()
+    expect(screen.getByText(/Mr\. Shivendra Singh Chauhan/i)).toBeInTheDocument()
   })
 
   it('disables already booked slots with Booked label and blocks overlapping custom ranges', async () => {

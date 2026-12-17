@@ -84,8 +84,8 @@ const UNIVERSITY_AUTHORITIES: AuthorityOption[] = [
 ]
 
 const EGOV_AUTHORITIES: AuthorityOption[] = [
-  { key: 'auth-ss', label: 'Ms. Shivendra Singh Chauhan', sublabel: 'Academic Affairs', initials: 'SS', authorityId: 'auth-ss' },
-  { key: 'auth-ap', label: 'Ms. Jaimeel Shah',            sublabel: 'Human Resources',  initials: 'JS', authorityId: 'auth-ap' },
+  { key: 'auth-ss', label: 'Mr. Shivendra Singh Chauhan', sublabel: 'Academic Affairs', initials: 'SS', authorityId: 'auth-ss' },
+  { key: 'auth-ap', label: 'Dr. Jaimeel Manojbhai Shah',  sublabel: 'Human Resources',  initials: 'JS', authorityId: 'auth-ap' },
 ]
 
 const CATEGORY_AUTHORITIES: Partial<Record<BookingCategory, AuthorityOption[]>> = {

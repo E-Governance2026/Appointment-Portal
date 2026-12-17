@@ -33,8 +33,8 @@ export const APPOINTMENT_TYPES = [
   { id: 'training',    name: 'Training / Workshop',   description: 'Training and workshop scheduling.',                        default_duration_minutes: 45, active: true },
 ] as const
 
-// Authorities. The two bookable people in the 3-step flow are Ms. Shivendra Singh Chauhan
-// (Academic Affairs) and Ms. Jaimeel Shah (Human Resources). The rest remain so that
+// Authorities. The two bookable people in the 3-step flow are Mr. Shivendra Singh Chauhan
+// (Academic Affairs) and Dr. Jaimeel Manojbhai Shah (Human Resources). The rest remain so that
 // approvals/reports/calendar have reference data, but the booking step offers
 // only Department + these two.
 export const AUTHORITIES = [
@@ -45,10 +45,10 @@ export const AUTHORITIES = [
   { id: 'auth-uo-mp', name: 'Dr. Manish Pandya',       initials: 'MP', designation: 'Registrar',                  department: 'University Office', active: true, typeIds: ['university-office'] },
   { id: 'auth-uo-ks', name: 'Dr. Kunjal Sinha',        initials: 'KS', designation: 'Pro VC',                     department: 'University Office', active: true, typeIds: ['university-office'] },
   { id: 'auth-uo-km', name: 'Dr. K N Madhusoodanan',   initials: 'KM', designation: 'Provost',                    department: 'University Office', active: true, typeIds: ['university-office'] },
-  { id: 'auth-ss', name: 'Ms. Shivendra Singh Chauhan', initials: 'SS', designation: 'Academic Coordinator',       department: 'Academic Affairs', active: true,  typeIds: ['academic', 'research'] },
+  { id: 'auth-ss', name: 'Mr. Shivendra Singh Chauhan', initials: 'SS', designation: 'Academic Coordinator',       department: 'Academic Affairs', active: true,  typeIds: ['academic', 'research'] },
   { id: 'auth-rk', name: 'Dr. Rajesh Kumar',  initials: 'RK', designation: 'Head of Admissions',         department: 'Admissions',       active: true,  typeIds: ['admission', 'general'] },
   { id: 'auth-pd', name: 'Ms. Priya Desai',   initials: 'PD', designation: 'Finance Officer',            department: 'Finance',          active: true,  typeIds: ['finance', 'general'] },
-  { id: 'auth-ap', name: 'Ms. Jaimeel Shah',            initials: 'JS', designation: 'HR Manager',                 department: 'Human Resources',  active: true,  typeIds: ['hr', 'general'] },
+  { id: 'auth-ap', name: 'Dr. Jaimeel Manojbhai Shah',            initials: 'JS', designation: 'HR Manager',                 department: 'Human Resources',  active: true,  typeIds: ['hr', 'general'] },
   { id: 'auth-nj', name: 'Prof. Neha Joshi',  initials: 'NJ', designation: 'Controller of Examinations', department: 'Examination Cell', active: true,  typeIds: ['examination', 'academic'] },
   { id: 'auth-vm', name: 'Mr. Vivek Mehta',   initials: 'VM', designation: 'Registrar',                  department: 'Registrar',        active: true,  typeIds: ['general', 'academic', 'admission'] },
   { id: 'auth-mv', name: 'Dr. Meera Verma',   initials: 'MV', designation: 'Research Director',          department: 'Research',         active: true,  typeIds: ['research'] },
@@ -65,8 +65,8 @@ export const BOOK_WITH_OPTIONS = [
   { key: 'auth-uo-ks', label: 'Dr. Kunjal Sinha',        sublabel: 'Pro VC',            authorityId: 'auth-uo-ks' },
   { key: 'auth-uo-km', label: 'Dr. K N Madhusoodanan',   sublabel: 'Provost',           authorityId: 'auth-uo-km' },
   { key: 'department', label: 'Department',    sublabel: 'A general request to the department', authorityId: 'auth-vm' },
-  { key: 'auth-ss',    label: 'Ms. Shivendra Singh Chauhan', sublabel: 'Academic Affairs', authorityId: 'auth-ss' },
-  { key: 'auth-ap',    label: 'Ms. Jaimeel Shah',            sublabel: 'Human Resources',  authorityId: 'auth-ap' },
+  { key: 'auth-ss',    label: 'Mr. Shivendra Singh Chauhan', sublabel: 'Academic Affairs', authorityId: 'auth-ss' },
+  { key: 'auth-ap',    label: 'Dr. Jaimeel Manojbhai Shah',            sublabel: 'Human Resources',  authorityId: 'auth-ap' },
 ] as const
 
 // Availability: Mon–Fri 09:00–17:00 default; auth-vm uses 45-minute slots.
@@ -125,7 +125,7 @@ function todayISO(): string {
 }
 
 // Realistic appointments as the 3-step flow produces them:
-//   - appointment-with = Department / Ms. Shivendra Singh Chauhan / Ms. Jaimeel Shah
+//   - appointment-with = Department / Mr. Shivendra Singh Chauhan / Dr. Jaimeel Manojbhai Shah
 //   - date/time often NULL (authority proposes the time at approval)
 //   - only subject + reason (description); no requester-chosen type or purpose
 //   - requester_category defaults to 'Staff'; type_id left null (derived later)
@@ -142,9 +142,9 @@ export function appointments() {
   }
 
   return [
-    // 1. Just submitted by Rohan Mehta, no time yet — waiting for Ms. Shivendra Singh Chauhan to propose one.
+    // 1. Just submitted by Rohan Mehta, no time yet — waiting for Mr. Shivendra Singh Chauhan to propose one.
     { ...base, id: 'APT-2026-3001',
-      department: 'Academic Affairs', authority_id: 'auth-ss', authority_name: 'Ms. Shivendra Singh Chauhan',
+      department: 'Academic Affairs', authority_id: 'auth-ss', authority_name: 'Mr. Shivendra Singh Chauhan',
       date: null, time: null,
       subject: 'Project supervision request',
       description: 'Requesting supervision for my final-year project.',
@@ -155,7 +155,7 @@ export function appointments() {
     // 2. Submitted by Priya Sharma, no time yet.
     { ...base, id: 'APT-2026-3002',
       requester: 'Priya Sharma', requester_id: 'u-1101', requester_initials: 'PS', requester_category: 'Student',
-      department: 'Human Resources', authority_id: 'auth-ap', authority_name: 'Ms. Jaimeel Shah',
+      department: 'Human Resources', authority_id: 'auth-ap', authority_name: 'Dr. Jaimeel Manojbhai Shah',
       date: null, time: null,
       subject: 'Leave policy clarification',
       description: 'Need clarification on the carry-forward leave policy.',
@@ -174,9 +174,9 @@ export function appointments() {
       assigned_stage: 'Authority review', assigned_role: 'coordinator_authority', assigned_to_id: 'auth-vm',
       updated_at: `${TODAY}T06:15:00` },
 
-    // 4. Approved for Rohan Mehta — Ms. Shivendra Singh Chauhan provided a time; awaiting confirmation.
+    // 4. Approved for Rohan Mehta — Mr. Shivendra Singh Chauhan provided a time; awaiting confirmation.
     { ...base, id: 'APT-2026-3004',
-      department: 'Academic Affairs', authority_id: 'auth-ss', authority_name: 'Ms. Shivendra Singh Chauhan',
+      department: 'Academic Affairs', authority_id: 'auth-ss', authority_name: 'Mr. Shivendra Singh Chauhan',
       date: TODAY, time: '11:00',
       subject: 'Elective selection guidance',
       description: 'Guidance on choosing electives for next semester.',
@@ -184,10 +184,10 @@ export function appointments() {
       assigned_stage: 'Confirmation pending', assigned_role: 'coordinator_authority', assigned_to_id: 'auth-ss',
       updated_at: `${TODAY}T10:00:00` },
 
-    // 5. Confirmed for Neha Jain — scheduled today with Ms. Jaimeel Shah.
+    // 5. Confirmed for Neha Jain — scheduled today with Dr. Jaimeel Manojbhai Shah.
     { ...base, id: 'APT-2026-3005',
       requester: 'Neha Jain', requester_id: 'u-1103', requester_initials: 'NJ', requester_category: 'Student',
-      department: 'Human Resources', authority_id: 'auth-ap', authority_name: 'Ms. Jaimeel Shah',
+      department: 'Human Resources', authority_id: 'auth-ap', authority_name: 'Dr. Jaimeel Manojbhai Shah',
       date: TODAY, time: '16:00',
       subject: 'Reimbursement query',
       description: 'Question about the travel reimbursement process.',
@@ -198,7 +198,7 @@ export function appointments() {
     // 6. Additional information requested for Vikram Singh.
     { ...base, id: 'APT-2026-3006',
       requester: 'Vikram Singh', requester_id: 'u-1104', requester_initials: 'VS', requester_category: 'Student',
-      department: 'Academic Affairs', authority_id: 'auth-ss', authority_name: 'Ms. Shivendra Singh Chauhan',
+      department: 'Academic Affairs', authority_id: 'auth-ss', authority_name: 'Mr. Shivendra Singh Chauhan',
       date: null, time: null,
       subject: 'Transcript correction',
       description: 'A subject name is misspelled on my transcript.',
@@ -206,10 +206,10 @@ export function appointments() {
       assigned_stage: 'Awaiting requester', assigned_role: 'coordinator_authority', assigned_to_id: 'auth-ss',
       updated_at: `${TODAY}T09:10:00` },
 
-    // 7. Completed (past) for Kavya Reddy — a finished meeting with Ms. Jaimeel Shah.
+    // 7. Completed (past) for Kavya Reddy — a finished meeting with Dr. Jaimeel Manojbhai Shah.
     { ...base, id: 'APT-2026-3007',
       requester: 'Kavya Reddy', requester_id: 'u-1105', requester_initials: 'KR', requester_category: 'Staff',
-      department: 'Human Resources', authority_id: 'auth-ap', authority_name: 'Ms. Jaimeel Shah',
+      department: 'Human Resources', authority_id: 'auth-ap', authority_name: 'Dr. Jaimeel Manojbhai Shah',
       date: '2026-10-12', time: '10:00',
       subject: 'Experience letter',
       description: 'Collected the experience letter.',
@@ -220,7 +220,7 @@ export function appointments() {
     // 8. Rejected (past) for Priya Sharma — out of scope.
     { ...base, id: 'APT-2026-3008',
       requester: 'Priya Sharma', requester_id: 'u-1101', requester_initials: 'PS', requester_category: 'Student',
-      department: 'Academic Affairs', authority_id: 'auth-ss', authority_name: 'Ms. Shivendra Singh Chauhan',
+      department: 'Academic Affairs', authority_id: 'auth-ss', authority_name: 'Mr. Shivendra Singh Chauhan',
       date: null, time: null,
       subject: 'Fee waiver request',
       description: 'Requesting a tuition fee waiver.',
